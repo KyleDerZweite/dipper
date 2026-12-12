@@ -65,11 +65,17 @@ class Delivery(unittest.TestCase):
 
     def test_install_upgrade_and_rollback_preserve_user_data(self):
         a = self.install('release-a')
-        b = self.install('release-b')
+        self.args.bundle = self.bundle('release-b')
+        manifest = self.args.bundle / 'release.json'
+        manifest.write_text(json.dumps({**json.loads(manifest.read_text()), 'product_name': 'Feder'}))
+        b = installer.activate(self.args)
+        for entry in self.args.applications_dir.glob('*.desktop'):
+            self.assertIn('Name=Feder\n', entry.read_text())
         self.assertEqual(Path(b['previous']), Path(a['current']))
         self.args.rollback = True
         rolled = installer.activate(self.args)
         self.assertEqual(rolled['release_id'], 'release-a')
+        self.assertIn('Name=Dipper\n', (self.args.applications_dir / 'dipper.desktop').read_text())
         self.assert_preserved()
         self.assertEqual(json.loads(self.settings.read_text())['native_lib_dir'], str(self.args.prefix / 'current/runtime/build/bin'))
         self.assertEqual(Path(a['settings_backup']).joinpath('metadata.json').stat().st_mode & 0o777, 0o600)
@@ -174,7 +180,7 @@ class Delivery(unittest.TestCase):
                                      '--prefix', str(self.args.prefix)],
                                     env={**os.environ, 'XDG_RUNTIME_DIR': str(runtime)}, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn(b'Quit Dipper', result.stderr)
+        self.assertIn(b'Quit Feder', result.stderr)
         self.assertFalse(self.args.prefix.exists())
 
 

@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 76" preserveAspectRatio="none">
   <defs>
     <linearGradient id="spectrum">
-      <stop stop-color="#55dfff" stop-opacity="0"/>
-      <stop offset=".2" stop-color="#55dfff"/>
-      <stop offset=".55" stop-color="#a79bff"/>
-      <stop offset=".8" stop-color="#edafff"/>
-      <stop offset="1" stop-color="#edafff" stop-opacity="0"/>
+      <stop stop-color="#15dfcf" stop-opacity="0"/>
+      <stop offset=".2" stop-color="#15dfcf"/>
+      <stop offset=".55" stop-color="#89a6ff"/>
+      <stop offset=".8" stop-color="#ca91ff"/>
+      <stop offset="1" stop-color="#ca91ff" stop-opacity="0"/>
     </linearGradient>
     <path id="signal" d="M0 39 C65 39 80 20 123 38 S180 78 222 38 S263 -10 303 38 S370 77 408 38 S481 39 560 39"/>
   </defs>

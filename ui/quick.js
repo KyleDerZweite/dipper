@@ -26,7 +26,7 @@
 
   async function call(name, args = {}) {
     if (!invoke) {
-      throw new Error("Open the tray panel in Dipper to use native controls.");
+      throw new Error("Open the tray panel in Feder to use native controls.");
     }
     return invoke(name, args);
   }

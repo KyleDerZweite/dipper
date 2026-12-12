@@ -50,7 +50,7 @@ def main():
         raise SystemExit(f'Release already staged: {dest}')
     dest.mkdir(parents=True)
     try:
-        expected = f'Dipper {version} ({revision})'
+        expected = f'Feder {version} ({revision})'
         if subprocess.check_output([str(release / 'dipper'), '--version'], text=True).strip() != expected:
             raise RuntimeError('App binary revision does not match source; rebuild first.')
         for name in ['dipper', 'dipper-worker', 'dipper-clipboard']:
@@ -76,7 +76,7 @@ def main():
                 files.append({'path': str(path.relative_to(dest)), 'link': os.readlink(path)})
             elif path.is_file():
                 files.append({'path': str(path.relative_to(dest)), 'sha256': hashlib.file_digest(path.open('rb'), 'sha256').hexdigest(), 'mode': path.stat().st_mode & 0o777})
-        metadata = {'format': 1, 'release_id': identity, 'version': version,
+        metadata = {'format': 1, 'product_name': 'Feder', 'release_id': identity, 'version': version,
                     'source_revision': revision, 'whisper_revision': PIN,
                     'platform': f'Fedora {fedora} x86_64', 'journal_schema': 1,
                     'build_steps': ['cmake --build pinned-whisper/build --target whisper', 'scripts/build.sh --release (complete workspace)'], 'files': files}

@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "Local Dipper controls",
+  "description": "Local Feder controls",
   "windows": [
     "main"
   ],

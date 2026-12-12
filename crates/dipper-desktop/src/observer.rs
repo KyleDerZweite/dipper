@@ -63,7 +63,7 @@ impl State {
         );
         ensure!(
             identity.pid != std::process::id(),
-            "Dipper cannot insert into its own window"
+            "Feder cannot insert into its own window"
         );
         let permit = TargetPermit::new(identity);
         self.permits

@@ -13,6 +13,10 @@ in #30. This follows the existing Rust/Tauri/worker/Journal boundaries.
 
 ## Local installation contract
 
+Feder keeps the existing Dipper desktop ID, executable names, and storage paths.
+The installer uses the release manifest's `product_name` for the launcher.
+Rolling back to a release without that field restores the Dipper name.
+
 Build optimized release binaries for the build host's Fedora x86_64 release;
 the release ID and `release.json` record that Fedora version.
 Package the app, sibling worker and clipboard helper, pinned Whisper/Vulkan
@@ -27,7 +31,7 @@ The start menu and `~/.local/bin/dipper` use the installed launcher. No checkout
 Cargo, development wrapper or prototype runtime directory is required at launch.
 The installer verifies and stages immutable release files before activation. It
 holds the same session lock as the app throughout every installation mutation
-and refuses a running Dipper. Never stop an active dictation to upgrade.
+and refuses to install while the app is running. Never stop an active dictation to upgrade.
 A private, durable transaction records prior settings, launchers, desktop entries
 and links before changes. Handled failures restore them. After interruption,
 recover that transaction under the lock before another operation. Both launcher
@@ -93,7 +97,7 @@ python3 scripts/package-release.py
 ```
 
 Extract the generated `target/dist/dipper-*.tar.gz`, verify its adjacent checksum,
-quit Dipper while idle, then run the bundle's installer:
+quit Feder while idle, then run the bundle's installer:
 
 ```sh
 python3 /absolute/path/to/extracted-bundle/install.py
@@ -103,7 +107,7 @@ python3 /absolute/path/to/extracted-bundle/install.py
 
 The installer records the exact source revision and private metadata backup path.
 It does not require sudo. Subsequent bundles use the same installer. To undo the
-last same-schema upgrade, quit Dipper while idle and run:
+last same-schema upgrade, quit Feder while idle and run:
 
 ```sh
 python3 ~/.local/opt/dipper/current/install.py --rollback

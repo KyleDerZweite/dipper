@@ -117,7 +117,7 @@
       else link.removeAttribute("aria-current");
     }
     $("view-title").textContent = titles[view];
-    document.title = `${titles[view]} · Dipper`;
+    document.title = `${titles[view]} · Feder`;
     document.querySelector(".view-scroll").scrollTop = 0;
     if (view === "settings" && section) {
       const targets = {
@@ -145,7 +145,7 @@
 
   async function call(name, args = {}) {
     if (!invoke) {
-      throw new Error("Open Dipper in the desktop app to use native controls.");
+      throw new Error("Open Feder in the desktop app to use native controls.");
     }
     return invoke(name, args);
   }
@@ -1329,8 +1329,8 @@
     .getVersion()
     .then((version) => {
       $("app-version").textContent = `v${version}`;
-      $("app-version").setAttribute("aria-label", `Dipper version ${version}`);
-      $("app-version").title = `Dipper ${version}`;
+      $("app-version").setAttribute("aria-label", `Feder version ${version}`);
+      $("app-version").title = `Feder ${version}`;
     })
     .catch(() => {
       $("app-version").textContent = "Version unavailable";

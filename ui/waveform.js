@@ -25,11 +25,11 @@ window.DipperWaveform = (root) => {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.clearRect(0, 0, width, height);
     const gradient = ctx.createLinearGradient(0, 0, width, 0);
-    gradient.addColorStop(0, "#55dfff00");
-    gradient.addColorStop(0.2, "#55dfff");
-    gradient.addColorStop(0.55, "#a79bff");
-    gradient.addColorStop(0.8, "#edafff");
-    gradient.addColorStop(1, "#edafff00");
+    gradient.addColorStop(0, "#15dfcf00");
+    gradient.addColorStop(0.2, "#15dfcf");
+    gradient.addColorStop(0.55, "#89a6ff");
+    gradient.addColorStop(0.8, "#ca91ff");
+    gradient.addColorStop(1, "#ca91ff00");
     ctx.strokeStyle = gradient;
     ctx.lineWidth = 1.4;
     const phase = reduced.matches ? 0 : now * 0.005;

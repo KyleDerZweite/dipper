@@ -692,7 +692,7 @@ fn toggle_quick(app: &tauri::AppHandle, x: f64, y: f64) {
                 "quick",
                 tauri::WebviewUrl::App("quick.html".into()),
             )
-            .title("Dipper Quick Panel")
+            .title("Feder Quick Panel")
             .inner_size(320.0, 360.0)
             .decorations(false)
             .resizable(false)
@@ -704,7 +704,7 @@ fn toggle_quick(app: &tauri::AppHandle, x: f64, y: f64) {
             {
                 Ok(window) => window,
                 Err(error) => {
-                    eprintln!("Dipper quick panel: {error}");
+                    eprintln!("Feder quick panel: {error}");
                     return;
                 }
             };
@@ -760,7 +760,7 @@ fn toggle_quick(app: &tauri::AppHandle, x: f64, y: f64) {
                 return;
             }
             if let Err(error) = quick_panel::place(x, y, canceled).await {
-                eprintln!("Dipper quick placement: {error:#}");
+                eprintln!("Feder quick placement: {error:#}");
             }
             drop(gate);
             let _ = state.dictation.with_idle(|| {
@@ -793,7 +793,7 @@ fn request_quit(app: &tauri::AppHandle) {
         if let Some(desktop) = &state.desktop
             && let Err(error) = desktop.stop().await
         {
-            eprintln!("Dipper desktop cleanup: {error:#}");
+            eprintln!("Feder desktop cleanup: {error:#}");
         }
         state.exit_ready.store(true, Ordering::SeqCst);
         app.exit(0);
@@ -802,7 +802,7 @@ fn request_quit(app: &tauri::AppHandle) {
 fn main() -> Result<()> {
     if std::env::args().any(|arg| arg == "--version") {
         println!(
-            "Dipper {} ({})",
+            "Feder {} ({})",
             env!("CARGO_PKG_VERSION"),
             env!("DIPPER_BUILD_REVISION")
         );
@@ -822,7 +822,7 @@ fn main() -> Result<()> {
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![get_snapshot, get_settings, save_settings, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
         .setup(move |app| {
-            let brand = app.default_window_icon().ok_or_else(|| anyhow::anyhow!("Embedded Dipper logo missing"))?.clone();
+            let brand = app.default_window_icon().ok_or_else(|| anyhow::anyhow!("Embedded Feder logo missing"))?.clone();
             let tray_logo = small_logo(&brand);
             let recovery = journal.recovery_report();
             let native = tauri::async_runtime::block_on(DesktopAdapter::new(paths.clipboard_helper));
@@ -835,18 +835,18 @@ fn main() -> Result<()> {
                 None => Arc::new(UnavailableInsertion(desktop_error.clone().unwrap_or_default())),
             };
             if let Some(native) = &native
-                && let Err(error) = tauri::async_runtime::block_on(native.restore_hold()) { eprintln!("Dipper shortcut restore: {error:#}"); }
+                && let Err(error) = tauri::async_runtime::block_on(native.restore_hold()) { eprintln!("Feder shortcut restore: {error:#}"); }
             let dictation = Dictation::new(journal, insertion, paths.worker, paths.settings, settings);
             if let Some(error) = &desktop_error { dictation.session_lost(error); }
             if recovery.unpersisted { dictation.session_lost("Journal recovery could not persist. Existing data was preserved; check available storage."); }
             app.manage(AppState {
                 _session_lock: session_lock, dictation: dictation.clone(), desktop: native.clone(), desktop_error, shutting_down: AtomicBool::new(false), exit_ready: AtomicBool::new(false), quick_generation: AtomicU64::new(0), quick_request: std::sync::Mutex::new(None), quick_placement_gate: tokio::sync::Mutex::new(()), quick_cancel: tokio_util::sync::CancellationToken::new(), quick_tasks: tokio_util::task::TaskTracker::new() });
-            let status = MenuItem::with_id(app, "status", "Dipper: Ready", false, None::<&str>)?;
-            let settings_item = MenuItem::with_id(app, "settings", "Open Dipper", true, None::<&str>)?;
+            let status = MenuItem::with_id(app, "status", "Feder: Ready", false, None::<&str>)?;
+            let settings_item = MenuItem::with_id(app, "settings", "Open Feder", true, None::<&str>)?;
             let cancel = MenuItem::with_id(app, "cancel", "Cancel dictation", false, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit Dipper", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit Feder", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&status, &settings_item, &cancel, &quit])?;
-            TrayIconBuilder::with_id("dipper").icon(tray_icon(&tray_logo, false, false, false)).tooltip("Dipper: Ready").menu(&menu)
+            TrayIconBuilder::with_id("dipper").icon(tray_icon(&tray_logo, false, false, false)).tooltip("Feder: Ready").menu(&menu)
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, position, .. } = event {
                         toggle_quick(tray.app_handle(), position.x, position.y);
@@ -872,11 +872,11 @@ fn main() -> Result<()> {
                 loop {
                     let value = snapshot.borrow().clone();
                     let _ = handle.emit("dictation-state", &value);
-                    let _ = status.set_text(format!("Dipper: {}", value.phase));
+                    let _ = status.set_text(format!("Feder: {}", value.phase));
                     let _ = cancel.set_enabled(value.busy);
                     let _ = settings_item.set_enabled(!value.busy);
                     if let Some(tray) = handle.tray_by_id("dipper") {
-                        let _ = tray.set_tooltip(Some(format!("Dipper: {}. {}", value.phase, value.detail)));
+                        let _ = tray.set_tooltip(Some(format!("Feder: {}. {}", value.phase, value.detail)));
                         let _ = tray.set_icon(Some(tray_icon(&tray_logo, value.recording, value.busy, value.error)));
                     }
                     if snapshot.changed().await.is_err() { break; }
@@ -908,7 +908,7 @@ fn main() -> Result<()> {
                 tauri::async_runtime::spawn(async move {
                     loop {
                         match events.recv().await {
-                            Ok(DesktopEvent::HoldPressed) => { if let Err(error) = engine.begin() { eprintln!("Dipper admission: {error:#}"); } }
+                            Ok(DesktopEvent::HoldPressed) => { if let Err(error) = engine.begin() { eprintln!("Feder admission: {error:#}"); } }
                             Ok(DesktopEvent::HoldReleased) => engine.release(),
                             Ok(DesktopEvent::SessionLost(reason)) => engine.session_lost(&reason),
                             Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => engine.session_lost("Desktop event queue overflowed."),

@@ -209,11 +209,11 @@ impl Dictation {
             let mut active = self.active.lock().unwrap();
             ensure!(
                 self.accepting.load(Ordering::SeqCst),
-                "Dipper is shutting down."
+                "Feder is shutting down."
             );
             ensure!(
                 active.is_none() && !self.maintaining.load(Ordering::SeqCst),
-                "Dipper is busy. Wait for the active dictation or recovery job to finish."
+                "Feder is busy. Wait for the active dictation or recovery job to finish."
             );
             ensure!(
                 !self.journal.recovery_report().unpersisted,
@@ -297,7 +297,7 @@ impl Dictation {
             );
             ensure!(
                 self.accepting.load(Ordering::SeqCst),
-                "Dipper is shutting down."
+                "Feder is shutting down."
             );
             self.maintaining.store(true, Ordering::SeqCst);
             self.publish(
@@ -346,28 +346,28 @@ impl Dictation {
         let active = self.active.lock().unwrap();
         ensure!(
             self.accepting.load(Ordering::SeqCst),
-            "Dipper is shutting down."
+            "Feder is shutting down."
         );
         ensure!(
             active.is_none() && !self.maintaining.load(Ordering::SeqCst),
-            "Wait until dictation finishes before opening Dipper."
+            "Wait until dictation finishes before opening Feder."
         );
         action()
     }
     pub fn begin(self: &Arc<Self>) -> Result<()> {
         ensure!(
             self.accepting.load(Ordering::SeqCst),
-            "Dipper is shutting down."
+            "Feder is shutting down."
         );
         let mut active = self.active.lock().unwrap();
         ensure!(
             self.accepting.load(Ordering::SeqCst),
-            "Dipper is shutting down."
+            "Feder is shutting down."
         );
         // Repeated activation of the admitted Hold cannot create another recording.
         if active.is_some() || self.maintaining.load(Ordering::SeqCst) {
             let mut state = self.snapshot();
-            state.detail = "Dipper is busy. The new Hold was ignored.".into();
+            state.detail = "Feder is busy. The new Hold was ignored.".into();
             self.state.send_replace(state);
             return Ok(());
         }

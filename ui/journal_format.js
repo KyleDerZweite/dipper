@@ -77,7 +77,7 @@
       label: "Unsupported audio format",
       tone: "danger",
       fallbackHint:
-        "PipeWire delivered an unsupported sample layout; Dipper expects 48 kHz mono float32.",
+        "PipeWire delivered an unsupported sample layout; Feder expects 48 kHz mono float32.",
     },
     storage_error: {
       label: "Storage write issue",

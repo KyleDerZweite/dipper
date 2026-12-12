@@ -224,15 +224,15 @@ p {
   padding: 4px 8px;
   margin-bottom: 18px;
   text-decoration: none;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 650;
-  letter-spacing: -0.4px;
+  letter-spacing: -0.7px;
   color: var(--fg-primary);
 }
 
 .brand img {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -268,7 +268,7 @@ p {
 }
 
 .nav-link[aria-current="page"] .icon {
-  color: var(--selection);
+  color: #bda2ff;
 }
 
 .nav-label {
@@ -1984,11 +1984,13 @@ input[aria-invalid="true"] {
 
   .brand {
     padding: 4px;
-    margin-bottom: 16px;
-    justify-content: center;
+    margin-bottom: 14px;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+    letter-spacing: -0.2px;
   }
 
-  .brand-text,
   .nav-label {
     display: none;
   }

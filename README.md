@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="Logo.png" alt="Dipper logo" width="112" height="112">
+  <img src="Logo.png" alt="Feder logo" width="112" height="112">
 </p>
 
-<h1 align="center">Dipper</h1>
+<h1 align="center">Feder</h1>
 
 <p align="center">
   A personal, local-first voice dictation tool for Linux desktop.
@@ -15,12 +15,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/dipper-preview.png" alt="Dipper desktop app showing dictation status, latest transcript, and setup readiness" width="840">
+  <img src="docs/assets/dipper-preview.png" alt="Feder desktop app showing dictation status, latest transcript, and setup readiness" width="840">
 </p>
 
 ## What it does
 
-Hold a key, speak, and release. Dipper records audio locally, transcribes it with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on Vulkan, and pastes the result into the window you were focused on.
+Hold a key, speak, and release. Feder records audio locally, transcribes it with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) on Vulkan, and pastes the result into the window you were focused on.
 
 - **Local-first & private**: Speech recognition runs on your machine. Recordings and transcripts stay in a local Journal with no cloud dependency.
 - **Push-to-talk**: Configured via KDE Global Shortcuts; focus-loss and cancellation suppress pasting.
@@ -29,7 +29,7 @@ Hold a key, speak, and release. Dipper records audio locally, transcribes it wit
 
 ## About this project
 
-Dipper is a small, single-purpose tool I built and maintain for my own daily use on Fedora KDE. The entire codebase is AI-generated.
+Feder is a small, single-purpose tool I built and maintain for my own daily use on Fedora KDE. The entire codebase is AI-generated.
 
 It is open source in case anyone wants to build something similar, borrow ideas, or fork it—take whatever is useful to you.
 

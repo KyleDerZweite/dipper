@@ -36,13 +36,13 @@ pub fn listen(mut state: watch::Receiver<DictationSnapshot>, levels: watch::Rece
                 if snapshot.recording && previous != Some(snapshot.generation) {
                     previous = Some(snapshot.generation);
                     if let Err(error) = show(&state, snapshot.generation, &levels) {
-                        eprintln!("Dipper recording overlay unavailable: {error:#}");
+                        eprintln!("Feder recording overlay unavailable: {error:#}");
                     }
                 }
             }
         })
     {
-        eprintln!("Dipper recording overlay unavailable: {error}");
+        eprintln!("Feder recording overlay unavailable: {error}");
     }
 }
 
@@ -204,9 +204,9 @@ fn draw(level: f64, seconds: f64) -> Result<ImageSurface> {
     c.set_source_rgb(1., 0.42, 0.39);
     c.fill()?;
     let spectrum = LinearGradient::new(36., 0., 139., 0.);
-    spectrum.add_color_stop_rgb(0., 0.33, 0.87, 1.);
-    spectrum.add_color_stop_rgb(0.55, 0.66, 0.61, 1.);
-    spectrum.add_color_stop_rgb(1., 0.93, 0.69, 1.);
+    spectrum.add_color_stop_rgb(0., 0.08, 0.87, 0.81);
+    spectrum.add_color_stop_rgb(0.55, 0.54, 0.65, 1.);
+    spectrum.add_color_stop_rgb(1., 0.79, 0.57, 1.);
     c.set_source(&spectrum)?;
     for strand in [-1.0, -0.55, 0.55, 1.0] {
         for i in 0..=104 {

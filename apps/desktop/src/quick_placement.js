@@ -11,7 +11,7 @@ function finish(placed) {
 function place() {
   var windows = workspace.stackingOrder;
   if (windows.length > 4096) { finish(false); return true; }
-  var matches = windows.filter(function (w) { return w.pid === pid && String(w.caption) === "Dipper Quick Panel"; });
+  var matches = windows.filter(function (w) { return w.pid === pid && String(w.caption) === "Feder Quick Panel"; });
   if (!matches.length) return false;
   if (matches.length !== 1) { finish(false); return true; }
   var point = hint[0] > 0 || hint[1] > 0 ? {x:hint[0], y:hint[1]} : workspace.cursorPos;

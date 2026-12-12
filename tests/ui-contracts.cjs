@@ -48,8 +48,8 @@ test("window.js, icons.svg, logo.png, and quick.html host contracts remain intac
 
   const quickHtml = fs.readFileSync(path.join(UI_DIR, "quick.html"), "utf8");
   assert.ok(
-    quickHtml.includes("<title>Dipper Quick Panel</title>"),
-    "quick.html must preserve Dipper Quick Panel title for KWin placement"
+    quickHtml.includes("<title>Feder Quick Panel</title>"),
+    "quick.html must preserve Feder Quick Panel title for KWin placement"
   );
 
   const iconsSvg = fs.readFileSync(path.join(UI_DIR, "icons.svg"), "utf8");

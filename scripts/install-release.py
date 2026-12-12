@@ -196,7 +196,9 @@ def activate(args):
             atomic(settings, (json.dumps(value, indent=2) + '\n').encode())
         launch = str(current / 'launch')
         quoted = launch.replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$')
-        entry = ('[Desktop Entry]\nType=Application\nName=Dipper\nComment=Local voice dictation\n'
+        # Releases before the rebrand have no product name in their manifest.
+        name = 'Feder' if metadata.get('product_name') == 'Feder' else 'Dipper'
+        entry = (f'[Desktop Entry]\nType=Application\nName={name}\nComment=Local voice dictation\n'
                  f'Exec="{quoted}" --show\nIcon={desktop_string(current / "logo.png")}\n'
                  'Terminal=false\nCategories=Utility;\nStartupWMClass=dipper\n')
         atomic(entries[0], entry.encode(), 0o644)
@@ -239,7 +241,7 @@ def main():
         try:
             fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise SystemExit('Quit Dipper while idle before installing or rolling back.')
+            raise SystemExit('Quit Feder while idle before installing or rolling back.')
         print(json.dumps(activate(args), indent=2))
 
 

@@ -261,7 +261,7 @@ impl Journal {
             .mode(0o600)
             .open(data_dir.join("journal.lock"))?;
         lock.try_lock_exclusive()
-            .context("another Dipper instance owns this Journal")?;
+            .context("another Feder instance owns this Journal")?;
         let db_path = data_dir.join("journal.sqlite3");
         match OpenOptions::new()
             .write(true)
@@ -1006,7 +1006,7 @@ fn classify_capture_failure(
         return (
             Some("storage_error".into()),
             Some(format!(
-                "Dipper could not prepare the recording file before capture started ({err}). Check that the data directory is writable and has free space."
+                "Feder could not prepare the recording file before capture started ({err}). Check that the data directory is writable and has free space."
             )),
         );
     }
