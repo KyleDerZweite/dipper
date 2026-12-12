@@ -1,3 +1,4 @@
+mod overlay;
 mod paths;
 mod quick_panel;
 use anyhow::Result;
@@ -865,6 +866,7 @@ fn main() -> Result<()> {
                 });
             }
             let mut snapshot = dictation.subscribe();
+            overlay::listen(dictation.subscribe(), dictation.subscribe_audio_level());
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 loop {

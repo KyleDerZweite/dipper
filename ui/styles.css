@@ -4,23 +4,23 @@
   font-size: 13px;
   line-height: 1.5;
 
-  --bg-canvas: #101322;
-  --bg-sidebar: #0b0e1a;
-  --bg-surface: #191e31;
-  --bg-elevated: #212840;
-  --bg-hover: #2a3350;
-  --bg-active: #323c5a;
+  --bg-canvas: #151515;
+  --bg-sidebar: #101010;
+  --bg-surface: #1e1e1e;
+  --bg-elevated: #272727;
+  --bg-hover: #303030;
+  --bg-active: #393939;
 
-  --fg-primary: #f0f3f7;
-  --fg-secondary: #b8c2dc;
-  --fg-muted: #99a6c5;
+  --fg-primary: #f6f5f2;
+  --fg-secondary: #c4c3bf;
+  --fg-muted: #a5a49f;
 
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-default: rgba(255, 255, 255, 0.14);
   --border-strong: rgba(255, 255, 255, 0.24);
 
-  --iris: #b6beff;
-  --iris-tint: #303963;
+  --selection: #e7e5df;
+  --selection-tint: #373735;
   --accent-sage: #7dd3a8;
   --accent-sage-soft: #a8ceb7;
   --accent-sage-bg: rgba(125, 211, 168, 0.11);
@@ -34,8 +34,8 @@
   --accent-amber-bg: rgba(234, 179, 8, 0.11);
   --accent-amber-border: rgba(234, 179, 8, 0.32);
 
-  --button-primary-bg: #f0f3f7;
-  --button-primary-fg: #101322;
+  --button-primary-bg: #f6f5f2;
+  --button-primary-fg: #151515;
 
   --sidebar-width: 172px;
   --page-inset: 20px;
@@ -263,12 +263,12 @@ p {
 }
 
 .nav-link[aria-current="page"] {
-  background: var(--iris-tint);
-  color: #eef0ff;
+  background: var(--selection-tint);
+  color: #faf9f6;
 }
 
 .nav-link[aria-current="page"] .icon {
-  color: var(--iris);
+  color: var(--selection);
 }
 
 .nav-label {
@@ -688,7 +688,7 @@ p {
 
 /* Dictation Hero Card & Waveform */
 .hero-card {
-  background: #1c2547;
+  background: #212120;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   padding: 16px;
@@ -700,7 +700,7 @@ p {
 
 .hero-card.is-recording {
   border-color: var(--accent-crimson-border);
-  background: radial-gradient(ellipse at 50% 0%, rgba(240, 106, 106, 0.14), transparent 72%), var(--bg-surface);
+  background: var(--bg-surface);
 }
 
 .hero-card.is-processing {
@@ -724,9 +724,9 @@ p {
 .hero-top .keycap {
   display: inline-block;
   vertical-align: middle;
-  background: #dce1ff;
-  color: #20294b;
-  border-color: #939fdf;
+  background: #f5f3ed;
+  color: #232321;
+  border-color: #b4b2aa;
   border-bottom-width: 3px;
   font-size: 17px;
 }
@@ -792,54 +792,23 @@ p {
 }
 
 .waveform {
-  height: 52px;
-  padding: 9px 14px;
-  border-radius: var(--radius-md);
-  background: var(--bg-canvas);
-  border: 1px solid var(--border-subtle);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-}
-
-.wave-bar {
-  flex: 1 1 0;
-  max-width: 5px;
-  height: 100%;
-  border-radius: 999px;
-  background: rgba(162, 171, 184, 0.34);
-  transform-origin: center center;
-  will-change: transform;
-  transition: background-color 140ms ease;
-}
-
-.hero-card.is-recording .wave-bar,
-.quick-hero.is-recording .wave-bar {
-  background: var(--accent-crimson);
-}
-
-.hero-card.is-processing .wave-bar,
-.quick-hero.is-processing .wave-bar {
-  background: var(--accent-amber);
-}
-
-.hero-card .waveform {
   height: 66px;
   margin-inline: -12px;
-  border: 0;
-  background: transparent;
-  gap: 2px;
-}
-
-.hero-card:not(.is-recording) .waveform,
-.quick-hero:not(.is-recording) .waveform {
   background: url("signal.svg") center / 100% 100% no-repeat;
 }
 
-.hero-card:not(.is-recording) .wave-bar,
-.quick-hero:not(.is-recording) .wave-bar {
-  visibility: hidden;
+.waveform canvas {
+  display: none;
+  width: 100%;
+  height: 100%;
+}
+
+.is-recording .waveform {
+  background: none;
+}
+
+.is-recording .waveform canvas {
+  display: block;
 }
 
 .hero-chips {
@@ -873,7 +842,7 @@ p {
 }
 
 .meta-chip .icon {
-  color: var(--iris);
+  color: var(--selection);
 }
 
 .meta-chip span {
@@ -945,12 +914,12 @@ p {
 }
 
 .dictation-view .copy-button {
-  background: var(--iris-tint);
-  color: #eef0ff;
+  background: var(--selection-tint);
+  color: #faf9f6;
 }
 
 .dictation-view .copy-button:hover:enabled {
-  background: #44518a;
+  background: #4b4b47;
 }
 
 .last-transcript {
@@ -1152,8 +1121,8 @@ p {
 }
 
 .filter-chip.is-active {
-  background: var(--iris-tint);
-  border-color: var(--iris);
+  background: var(--selection-tint);
+  border-color: var(--selection);
   color: var(--fg-primary);
 }
 
@@ -1164,7 +1133,7 @@ p {
 }
 
 .filter-chip.is-active .chip-count {
-  color: var(--iris);
+  color: var(--selection);
 }
 
 .search-box {
@@ -1328,7 +1297,7 @@ p {
   overflow-wrap: anywhere;
   color: var(--fg-primary);
   padding-left: 12px;
-  border-left: 2px solid var(--iris);
+  border-left: 2px solid var(--selection);
 }
 
 .entry-detail {
@@ -1570,8 +1539,8 @@ fieldset {
 }
 
 .model-card.is-selected {
-  border-color: var(--iris);
-  background: var(--iris-tint);
+  border-color: var(--selection);
+  background: var(--selection-tint);
 }
 
 .model-card-top {
@@ -1838,9 +1807,8 @@ input[aria-invalid="true"] {
 }
 
 .waveform-sm {
-  height: 26px;
-  padding: 4px 8px;
-  gap: 3px;
+  height: 32px;
+  margin-inline: 0;
 }
 
 .quick-mic-row {
@@ -2060,9 +2028,8 @@ input[aria-invalid="true"] {
     gap: 9px;
   }
 
-  .waveform {
-    height: 40px;
-    padding: 7px 10px;
+  .hero-card .waveform {
+    height: 52px;
   }
 
   .prompt-title {

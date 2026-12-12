@@ -36,9 +36,11 @@ capture and voice-to-T3 delivery rather than shipping capture-only first.
 Light cleanup and spoken self-corrections remain pilot requirements for the
 following slice; raw output is not final pilot acceptance.
 
-Dipper runs as a background/tray app. UI polishing is deferred. The first slice
-still needs clear recording, processing, cancellation, and error feedback;
-no polished overlay design has been selected.
+Dipper runs as a background/tray app. During recording, a small bottom-center
+Wayland layer surface mirrors the microphone level shown in the main window
+and Quick Panel. It requests no keyboard input and has an empty input region.
+The compositor chooses the output. The surface disappears when recording ends.
+If layer shell is unavailable, dictation and tray feedback continue without it.
 
 The owner wants desktop interaction to feel as native as possible. Use that
 goal to evaluate KDE integration, shortcut configuration, status feedback,
@@ -469,7 +471,7 @@ window hides it. Recording and processing have visible tray/status feedback.
 The window lists input devices, model/runtime settings, the effective Hold key,
 recent Journal outcomes, and explicit transcript Copy. Setup can be revisited
 without stealing focus during an active dictation. Updaters, installers,
-mobile UI, polished overlays, Replay, and final pilot acceptance are later work.
+mobile UI, Replay, and final pilot acceptance are later work.
 
 ### Acceptance and review
 

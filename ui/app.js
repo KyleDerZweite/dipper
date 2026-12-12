@@ -12,11 +12,10 @@
     "refresh",
     "recheck-setup",
   ];
-  const WAVE_BAR_COUNT = 48;
 
   const pending = new Set();
   const audioRegistry = F.createAudioUrlRegistry();
-  const waveBars = [];
+  const wave = window.DipperWaveform($("dictation-waveform"));
 
   let busy = false;
   let initialized = false;
@@ -44,9 +43,6 @@
     recording_started_at_ms: null,
   };
 
-  let targetAudioLevel = 0;
-  let smoothedAudioLevel = 0;
-  let waveRafId = null;
   let timerIntervalId = null;
   let recordingFallbackStartMs = null;
 
@@ -76,21 +72,6 @@
     return bytes;
   }
 
-  function buildWaveformBars() {
-    const root = $("dictation-waveform");
-    if (!root) return;
-    const nodes = [];
-    waveBars.length = 0;
-    for (let i = 0; i < WAVE_BAR_COUNT; i += 1) {
-      const bar = document.createElement("span");
-      bar.className = "wave-bar";
-      bar.style.transform = "scaleY(0.140)";
-      waveBars.push(bar);
-      nodes.push(bar);
-    }
-    root.replaceChildren(...nodes);
-  }
-
   function updateElapsedDisplay() {
     const timer = $("elapsed-timer");
     if (!timer) return;
@@ -105,79 +86,21 @@
     timer.classList.add("is-live");
   }
 
-  function stepWaveform(now) {
-    waveRafId = null;
-    const isRecording = Boolean(latestSnapshot.recording);
-    if (isRecording) {
-      const rate = targetAudioLevel > smoothedAudioLevel ? 0.42 : 0.16;
-      smoothedAudioLevel += (targetAudioLevel - smoothedAudioLevel) * rate;
-      updateElapsedDisplay();
-    } else {
-      targetAudioLevel = 0;
-      smoothedAudioLevel *= 0.78;
-    }
-
-    const active = isRecording || smoothedAudioLevel >= 0.008;
-    const half = (WAVE_BAR_COUNT - 1) / 2;
-    for (let i = 0; i < waveBars.length; i += 1) {
-      if (!active) {
-        waveBars[i].style.transform = "scaleY(0.140)";
-        continue;
-      }
-      const centerDist = Math.abs(i - half) / half;
-      const envelope = 1 - centerDist * centerDist * 0.56;
-      const ripple = 0.72 + 0.28 * Math.sin(now * 0.012 + i * 0.72);
-      const resting = isRecording ? 0.16 : 0.14;
-      const scale = Math.min(1, resting + smoothedAudioLevel * envelope * ripple * 0.9);
-      waveBars[i].style.transform = `scaleY(${scale.toFixed(3)})`;
-    }
-
-    if (active) {
-      waveRafId = requestAnimationFrame(stepWaveform);
-    } else {
-      smoothedAudioLevel = 0;
-    }
-  }
-
-  function ensureWaveformRunning() {
-    if (waveRafId === null) {
-      waveRafId = requestAnimationFrame(stepWaveform);
-    }
-  }
-
   function canAnimateLiveVisuals() {
     const dictationView = $("view-dictation");
     return !document.hidden && Boolean(dictationView && !dictationView.hidden);
   }
 
   function syncLiveVisuals() {
-    if (latestSnapshot.recording && canAnimateLiveVisuals()) {
-      if (timerIntervalId === null) {
-        timerIntervalId = setInterval(updateElapsedDisplay, 250);
-      }
-      updateElapsedDisplay();
-      ensureWaveformRunning();
-    } else {
-      if (timerIntervalId !== null) {
-        clearInterval(timerIntervalId);
-        timerIntervalId = null;
-      }
-      if (!canAnimateLiveVisuals()) {
-        if (waveRafId !== null) {
-          cancelAnimationFrame(waveRafId);
-          waveRafId = null;
-        }
-        smoothedAudioLevel = 0;
-        for (const bar of waveBars) {
-          bar.style.transform = "scaleY(0.140)";
-        }
-      } else {
-        updateElapsedDisplay();
-        if (smoothedAudioLevel > 0) {
-          ensureWaveformRunning();
-        }
-      }
+    const active = latestSnapshot.recording && canAnimateLiveVisuals();
+    wave.setActive(active);
+    if (active && timerIntervalId === null) {
+      timerIntervalId = setInterval(updateElapsedDisplay, 250);
+    } else if (!active && timerIntervalId !== null) {
+      clearInterval(timerIntervalId);
+      timerIntervalId = null;
     }
+    updateElapsedDisplay();
   }
 
   function navigate() {
@@ -325,7 +248,6 @@
       recordingFallbackStartMs = snapshot.recording_started_at_ms || Date.now();
     } else if (!snapshot.recording) {
       recordingFallbackStartMs = null;
-      targetAudioLevel = 0;
     }
 
     $("phase").textContent = snapshot.phase;
@@ -1210,7 +1132,6 @@
 
   window.addEventListener("hashchange", navigate);
   navigate();
-  buildWaveformBars();
   renderModelCards();
   renderSetupStatus(null);
 
@@ -1349,11 +1270,7 @@
       applySnapshot(event.payload);
     });
     await window.__TAURI__?.event.listen("dictation-level", (event) => {
-      const level = Number(event.payload);
-      targetAudioLevel = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 0;
-      if (canAnimateLiveVisuals() && (latestSnapshot.recording || targetAudioLevel > 0)) {
-        ensureWaveformRunning();
-      }
+      wave.setLevel(Number(event.payload));
     });
 
     savedSettings = await call("get_settings");
@@ -1404,7 +1321,7 @@
   window.addEventListener("pagehide", () => {
     audioRegistry.revokeAll();
     if (timerIntervalId !== null) clearInterval(timerIntervalId);
-    if (waveRafId !== null) cancelAnimationFrame(waveRafId);
+    wave.setActive(false);
   });
 
   // Read the packaged host version; do not maintain a separate frontend version.
