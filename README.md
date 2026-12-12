@@ -11,7 +11,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/target-Fedora_KDE_(Wayland)-2563eb?style=flat-square" alt="Target: Fedora KDE (Wayland)">
   <img src="https://img.shields.io/badge/stack-Rust_+_Tauri_2-64748b?style=flat-square" alt="Stack: Rust + Tauri 2">
-  <img src="https://img.shields.io/badge/license-Unlicense-22c55e?style=flat-square" alt="License: Unlicense">
+  <img src="https://img.shields.io/badge/license-MIT-22c55e?style=flat-square" alt="License: MIT">
 </p>
 
 <p align="center">
@@ -63,4 +63,4 @@ It is open source in case anyone wants to build something similar, borrow ideas,
 
 ## License
 
-Released into the public domain under [The Unlicense](LICENSE). Do whatever you want with it.
+Released under the [MIT License](LICENSE). Do whatever you want with it, keeping the copyright notice.
