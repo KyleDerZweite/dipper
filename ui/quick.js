@@ -4,7 +4,6 @@
   const F = window.DipperFormat;
   const $ = (id) => document.getElementById(id);
   const invoke = window.__TAURI__?.core.invoke;
-  const QUICK_BAR_COUNT = 16;
 
   let refreshing = false;
   let dirty = false;
@@ -13,10 +12,7 @@
   let latestRows = [];
   let currentBinding = null;
 
-  const waveBars = [];
-  let targetAudioLevel = 0;
-  let smoothedAudioLevel = 0;
-  let waveRafId = null;
+  const wave = window.DipperWaveform($("quick-waveform"));
   let timerIntervalId = null;
   let fallbackStartMs = null;
 
@@ -30,7 +26,7 @@
 
   async function call(name, args = {}) {
     if (!invoke) {
-      throw new Error("Open the tray panel in Dipper to use native controls.");
+      throw new Error("Open the tray panel in Feder to use native controls.");
     }
     return invoke(name, args);
   }
@@ -41,21 +37,6 @@
     feedback,
     "quick"
   );
-
-  function buildWaveform() {
-    const root = $("quick-waveform");
-    if (!root) return;
-    const nodes = [];
-    waveBars.length = 0;
-    for (let i = 0; i < QUICK_BAR_COUNT; i += 1) {
-      const bar = document.createElement("span");
-      bar.className = "wave-bar";
-      bar.style.transform = "scaleY(0.160)";
-      waveBars.push(bar);
-      nodes.push(bar);
-    }
-    root.replaceChildren(...nodes);
-  }
 
   function updateQuickTimer() {
     const timer = $("quick-timer");
@@ -70,73 +51,16 @@
     timer.textContent = F.formatElapsedTimer(F.computeElapsedMs(startMs, Date.now()));
   }
 
-  function stepWaveform(now) {
-    waveRafId = null;
-    const isRecording = Boolean(latestSnapshot.recording);
-    if (isRecording) {
-      const rate = targetAudioLevel > smoothedAudioLevel ? 0.44 : 0.17;
-      smoothedAudioLevel += (targetAudioLevel - smoothedAudioLevel) * rate;
-      updateQuickTimer();
-    } else {
-      targetAudioLevel = 0;
-      smoothedAudioLevel *= 0.78;
-    }
-
-    const active = isRecording || smoothedAudioLevel >= 0.008;
-    const half = (QUICK_BAR_COUNT - 1) / 2;
-    for (let i = 0; i < waveBars.length; i += 1) {
-      if (!active) {
-        waveBars[i].style.transform = "scaleY(0.160)";
-        continue;
-      }
-      const centerDist = Math.abs(i - half) / half;
-      const envelope = 1 - centerDist * centerDist * 0.54;
-      const ripple = 0.72 + 0.28 * Math.sin(now * 0.012 + i * 0.8);
-      const scale = Math.min(1, 0.16 + smoothedAudioLevel * envelope * ripple * 0.9);
-      waveBars[i].style.transform = `scaleY(${scale.toFixed(3)})`;
-    }
-
-    if (active) {
-      waveRafId = requestAnimationFrame(stepWaveform);
-    } else {
-      smoothedAudioLevel = 0;
-    }
-  }
-
-  function ensureWaveformRunning() {
-    if (waveRafId === null) {
-      waveRafId = requestAnimationFrame(stepWaveform);
-    }
-  }
-
   function syncQuickLiveVisuals() {
-    if (latestSnapshot.recording && !document.hidden) {
-      if (timerIntervalId === null) {
-        timerIntervalId = setInterval(updateQuickTimer, 250);
-      }
-      updateQuickTimer();
-      ensureWaveformRunning();
-    } else {
-      if (timerIntervalId !== null) {
-        clearInterval(timerIntervalId);
-        timerIntervalId = null;
-      }
-      if (document.hidden) {
-        if (waveRafId !== null) {
-          cancelAnimationFrame(waveRafId);
-          waveRafId = null;
-        }
-        smoothedAudioLevel = 0;
-        for (const bar of waveBars) {
-          bar.style.transform = "scaleY(0.160)";
-        }
-      } else {
-        updateQuickTimer();
-        if (smoothedAudioLevel > 0) {
-          ensureWaveformRunning();
-        }
-      }
+    const active = latestSnapshot.recording && !document.hidden;
+    wave.setActive(active);
+    if (active && timerIntervalId === null) {
+      timerIntervalId = setInterval(updateQuickTimer, 250);
+    } else if (!active && timerIntervalId !== null) {
+      clearInterval(timerIntervalId);
+      timerIntervalId = null;
     }
+    updateQuickTimer();
   }
 
   function updateMiddleCard() {
@@ -175,7 +99,6 @@
       fallbackStartMs = snapshot.recording_started_at_ms || Date.now();
     } else if (!snapshot.recording) {
       fallbackStartMs = null;
-      targetAudioLevel = 0;
     }
 
     $("phase").textContent = snapshot.phase;
@@ -266,8 +189,6 @@
     }
   }
 
-  buildWaveform();
-
   $("quick-close").addEventListener("click", () => action($("quick-close"), "hide_quick"));
   $("microphone").addEventListener("click", () =>
     action($("microphone"), "open_main", { view: "settings" })
@@ -293,7 +214,7 @@
 
   window.addEventListener("pagehide", () => {
     if (timerIntervalId !== null) clearInterval(timerIntervalId);
-    if (waveRafId !== null) cancelAnimationFrame(waveRafId);
+    wave.setActive(false);
   });
 
   (async () => {
@@ -302,11 +223,7 @@
       state(event.payload);
     });
     await window.__TAURI__?.event.listen("dictation-level", (event) => {
-      const level = Number(event.payload);
-      targetAudioLevel = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 0;
-      if (!document.hidden && (latestSnapshot.recording || targetAudioLevel > 0)) {
-        ensureWaveformRunning();
-      }
+      wave.setLevel(Number(event.payload));
     });
     document.addEventListener("visibilitychange", syncQuickLiveVisuals);
     await window.__TAURI__?.event.listen("quick-opened", () => {

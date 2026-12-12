@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Dipper",
+  "productName": "Feder",
   "version": "0.0.1-alpha.1",
   "identifier": "io.github.KyleDerZweite.dipper",
   "build": {
@@ -8,10 +8,11 @@
   },
   "app": {
     "withGlobalTauri": true,
+    "enableGTKAppId": true,
     "windows": [
       {
         "label": "main",
-        "title": "Dipper",
+        "title": "Feder",
         "width": 680,
         "height": 540,
         "minWidth": 420,

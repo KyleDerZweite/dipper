@@ -292,7 +292,7 @@ struct dipper_capture *dipper_capture_open(uint64_t target_serial, struct dipper
     if (!c->registry) goto locked_error;
     pw_registry_add_listener(c->registry, &c->registry_hook, &registry_events, c);
     char serial[32]; snprintf(serial, sizeof(serial), "%llu", (unsigned long long)target_serial);
-    c->stream = pw_stream_new(c->core, "Dipper capture", pw_properties_new(
+    c->stream = pw_stream_new(c->core, "Feder capture", pw_properties_new(
         PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, "Capture", PW_KEY_MEDIA_ROLE, "Production",
         PW_KEY_TARGET_OBJECT, serial, PW_KEY_NODE_DONT_RECONNECT, "true", "node.dont-fallback", "true", "node.dont-move", "true", NULL));
     if (!c->stream) goto locked_error;

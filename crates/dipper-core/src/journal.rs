@@ -108,6 +108,16 @@ pub struct AttemptSnapshot {
     pub details: Value,
     pub diagnostic_error: Option<String>,
 }
+impl AttemptSnapshot {
+    pub fn processed_text(&self) -> Option<&str> {
+        self.details.get("processed_text").and_then(Value::as_str)
+    }
+    pub fn output_text(&self) -> Option<&str> {
+        self.processed_text()
+            .or(self.raw_text.as_deref())
+            .filter(|s| !s.trim().is_empty())
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct InsertionSnapshot {
     pub id: Uuid,
@@ -261,7 +271,7 @@ impl Journal {
             .mode(0o600)
             .open(data_dir.join("journal.lock"))?;
         lock.try_lock_exclusive()
-            .context("another Dipper instance owns this Journal")?;
+            .context("another Feder instance owns this Journal")?;
         let db_path = data_dir.join("journal.sqlite3");
         match OpenOptions::new()
             .write(true)
@@ -1006,7 +1016,7 @@ fn classify_capture_failure(
         return (
             Some("storage_error".into()),
             Some(format!(
-                "Dipper could not prepare the recording file before capture started ({err}). Check that the data directory is writable and has free space."
+                "Feder could not prepare the recording file before capture started ({err}). Check that the data directory is writable and has free space."
             )),
         );
     }

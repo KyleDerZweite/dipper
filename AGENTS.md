@@ -8,7 +8,7 @@ Write repository documentation, issues, pull request titles, bodies, and comment
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues for `KyleDerZweite/dipper`. Read `docs/agents/issue-tracker.md` before creating, fetching, or updating project work.
+Issues and specs live in GitHub Issues for `KyleDerZweite/feder`. Read `docs/agents/issue-tracker.md` before creating, fetching, or updating project work.
 
 ### Triage labels
 

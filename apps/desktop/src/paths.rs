@@ -30,7 +30,7 @@ impl AppPaths {
             .mode(0o600)
             .open(runtime.join("dipper-app.lock"))?;
         lock.try_lock_exclusive()
-            .context("Dipper is already running in this desktop session")?;
+            .context("Feder is already running in this desktop session")?;
         let executable = env::current_exe()?;
         let bin = executable
             .parent()
@@ -41,7 +41,7 @@ impl AppPaths {
         {
             ensure!(
                 !prefix.join("install-transaction.json").exists(),
-                "Dipper installation was interrupted. Run install.py --recover before launching."
+                "Feder installation was interrupted. Run install.py --recover before launching."
             );
         }
         Ok(lock)
@@ -111,7 +111,8 @@ impl AppPaths {
             .replace('\\', "\\\\")
             .replace('\n', "\\n")
             .replace('\r', "\\r");
-        let branded = format!("{legacy}Icon={icon_name}\n");
+        let old_branded = format!("{legacy}Icon={icon_name}\n");
+        let branded = old_branded.replacen("Name=Dipper\n", "Name=Feder\n", 1);
         // Upgrade only our exact previous development entry. Installed or
         // user-edited entries remain owned by their installer/user.
         let previous = if path.exists() {
@@ -119,10 +120,9 @@ impl AppPaths {
         } else {
             None
         };
-        if previous
-            .as_deref()
-            .is_some_and(|content| content != legacy && content != branded)
-        {
+        if previous.as_deref().is_some_and(|content| {
+            content != legacy && content != old_branded && content != branded
+        }) {
             return Ok(());
         }
         fs::create_dir_all(&brand_dir)?;
@@ -132,11 +132,12 @@ impl AppPaths {
         if previous.as_deref() != Some(&branded) {
             atomic_write(&path, branded.as_bytes())?;
         }
-        // GTK's Wayland window uses the executable name as its app ID. KDE
-        // resolves its titlebar/task icon through this hidden alias, while the
-        // portal continues to use the full identifier above.
+        // Keep the executable-name alias for older GTK sessions and pinned
+        // launchers. New Wayland windows use the full desktop ID above.
         let alias = applications.join("dipper.desktop");
-        if !alias.exists() {
+        if !alias.exists()
+            || fs::read_to_string(&alias).is_ok_and(|entry| entry == old_branded || entry == legacy)
+        {
             atomic_write(&alias, branded.as_bytes())?;
         }
         Ok(())

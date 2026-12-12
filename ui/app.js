@@ -4,7 +4,7 @@
   const F = window.DipperFormat;
   const $ = (id) => document.getElementById(id);
   const invoke = window.__TAURI__?.core.invoke;
-  const titles = { dictation: "Dictation", journal: "Journal", settings: "Settings" };
+  const titles = { dictation: "Dictation", journal: "Journal", dictionary: "Dictionary", settings: "Settings" };
   const configurationActions = [
     "save",
     "configure-hold",
@@ -12,11 +12,11 @@
     "refresh",
     "recheck-setup",
   ];
-  const WAVE_BAR_COUNT = 24;
 
   const pending = new Set();
   const audioRegistry = F.createAudioUrlRegistry();
-  const waveBars = [];
+  const dictionary = window.FederDictionary(call);
+  const wave = window.DipperWaveform($("dictation-waveform"));
 
   let busy = false;
   let initialized = false;
@@ -44,9 +44,6 @@
     recording_started_at_ms: null,
   };
 
-  let targetAudioLevel = 0;
-  let smoothedAudioLevel = 0;
-  let waveRafId = null;
   let timerIntervalId = null;
   let recordingFallbackStartMs = null;
 
@@ -76,21 +73,6 @@
     return bytes;
   }
 
-  function buildWaveformBars() {
-    const root = $("dictation-waveform");
-    if (!root) return;
-    const nodes = [];
-    waveBars.length = 0;
-    for (let i = 0; i < WAVE_BAR_COUNT; i += 1) {
-      const bar = document.createElement("span");
-      bar.className = "wave-bar";
-      bar.style.transform = "scaleY(0.140)";
-      waveBars.push(bar);
-      nodes.push(bar);
-    }
-    root.replaceChildren(...nodes);
-  }
-
   function updateElapsedDisplay() {
     const timer = $("elapsed-timer");
     if (!timer) return;
@@ -105,83 +87,25 @@
     timer.classList.add("is-live");
   }
 
-  function stepWaveform(now) {
-    waveRafId = null;
-    const isRecording = Boolean(latestSnapshot.recording);
-    if (isRecording) {
-      const rate = targetAudioLevel > smoothedAudioLevel ? 0.42 : 0.16;
-      smoothedAudioLevel += (targetAudioLevel - smoothedAudioLevel) * rate;
-      updateElapsedDisplay();
-    } else {
-      targetAudioLevel = 0;
-      smoothedAudioLevel *= 0.78;
-    }
-
-    const active = isRecording || smoothedAudioLevel >= 0.008;
-    const half = (WAVE_BAR_COUNT - 1) / 2;
-    for (let i = 0; i < waveBars.length; i += 1) {
-      if (!active) {
-        waveBars[i].style.transform = "scaleY(0.140)";
-        continue;
-      }
-      const centerDist = Math.abs(i - half) / half;
-      const envelope = 1 - centerDist * centerDist * 0.56;
-      const ripple = 0.72 + 0.28 * Math.sin(now * 0.012 + i * 0.72);
-      const resting = isRecording ? 0.16 : 0.14;
-      const scale = Math.min(1, resting + smoothedAudioLevel * envelope * ripple * 0.9);
-      waveBars[i].style.transform = `scaleY(${scale.toFixed(3)})`;
-    }
-
-    if (active) {
-      waveRafId = requestAnimationFrame(stepWaveform);
-    } else {
-      smoothedAudioLevel = 0;
-    }
-  }
-
-  function ensureWaveformRunning() {
-    if (waveRafId === null) {
-      waveRafId = requestAnimationFrame(stepWaveform);
-    }
-  }
-
   function canAnimateLiveVisuals() {
     const dictationView = $("view-dictation");
     return !document.hidden && Boolean(dictationView && !dictationView.hidden);
   }
 
   function syncLiveVisuals() {
-    if (latestSnapshot.recording && canAnimateLiveVisuals()) {
-      if (timerIntervalId === null) {
-        timerIntervalId = setInterval(updateElapsedDisplay, 250);
-      }
-      updateElapsedDisplay();
-      ensureWaveformRunning();
-    } else {
-      if (timerIntervalId !== null) {
-        clearInterval(timerIntervalId);
-        timerIntervalId = null;
-      }
-      if (!canAnimateLiveVisuals()) {
-        if (waveRafId !== null) {
-          cancelAnimationFrame(waveRafId);
-          waveRafId = null;
-        }
-        smoothedAudioLevel = 0;
-        for (const bar of waveBars) {
-          bar.style.transform = "scaleY(0.140)";
-        }
-      } else {
-        updateElapsedDisplay();
-        if (smoothedAudioLevel > 0) {
-          ensureWaveformRunning();
-        }
-      }
+    const active = latestSnapshot.recording && canAnimateLiveVisuals();
+    wave.setActive(active);
+    if (active && timerIntervalId === null) {
+      timerIntervalId = setInterval(updateElapsedDisplay, 250);
+    } else if (!active && timerIntervalId !== null) {
+      clearInterval(timerIntervalId);
+      timerIntervalId = null;
     }
+    updateElapsedDisplay();
   }
 
   function navigate() {
-    let view = location.hash.slice(1);
+    let [view, section] = location.hash.slice(1).split("/");
     if (!Object.hasOwn(titles, view)) {
       view = "dictation";
       history.replaceState(null, "", "#dictation");
@@ -194,8 +118,21 @@
       else link.removeAttribute("aria-current");
     }
     $("view-title").textContent = titles[view];
-    document.title = `${titles[view]} · Dipper`;
+    document.title = `${titles[view]} · Feder`;
     document.querySelector(".view-scroll").scrollTop = 0;
+    if (view === "settings" && section) {
+      const targets = {
+        input: $("input"),
+        profile: document.querySelector(".model-card.is-selected"),
+        model: $("model"),
+        runtime: $("runtime"),
+        shortcut: $("hold"),
+      };
+      if (Object.hasOwn(targets, section) && targets[section]) {
+        targets[section].scrollIntoView({ block: "center" });
+        targets[section].focus({ preventScroll: true });
+      }
+    }
     syncLiveVisuals();
   }
 
@@ -209,7 +146,7 @@
 
   async function call(name, args = {}) {
     if (!invoke) {
-      throw new Error("Open Dipper in the desktop app to use native controls.");
+      throw new Error("Open Feder in the desktop app to use native controls.");
     }
     return invoke(name, args);
   }
@@ -218,6 +155,7 @@
     const configurationPending = configurationActions.some((id) => pending.has(id));
     const fieldsDisabled = busy || configurationPending;
     $("settings-fields").disabled = fieldsDisabled;
+    dictionary.setBusy(busy);
     for (const card of document.querySelectorAll("[data-model-card]")) {
       card.disabled = fieldsDisabled;
     }
@@ -227,8 +165,6 @@
     $("retry-recovery").disabled = busy || pending.has("retry-recovery");
     $("cancel").disabled = !busy || pending.has("cancel");
     $("cancel").hidden = !busy;
-    $("hero-cancel").disabled = !busy || pending.has("cancel");
-    $("hero-cancel").hidden = !busy;
 
     const rowsById = new Map(allRecordings.map((row) => [row.id, row]));
     for (const button of document.querySelectorAll("[data-recover-btn]")) {
@@ -253,7 +189,7 @@
           ? $("hold")
           : null;
     if (!field) return;
-    if (location.hash !== "#settings") {
+    if ($("view-settings").hidden) {
       location.hash = "#settings";
       navigate();
     }
@@ -288,14 +224,20 @@
   }
 
   function updatePrompt() {
-    $("binding").textContent = binding || "Unassigned";
-    $("hold-instruction").textContent = latestSnapshot.recording
-      ? "Release to transcribe"
-      : latestSnapshot.busy
-        ? "Processing dictation"
-        : binding
-          ? "Hold to dictate"
-          : "Configure your Hold key";
+    const prompt = $("hold-instruction");
+    if (latestSnapshot.recording) {
+      prompt.textContent = "Release to transcribe";
+    } else if (latestSnapshot.busy) {
+      prompt.textContent = "Processing dictation";
+    } else if (binding) {
+      const key = document.createElement("kbd");
+      key.className = "keycap";
+      key.textContent = binding;
+      key.title = binding;
+      prompt.replaceChildren("Hold ", key, " to dictate");
+    } else {
+      prompt.textContent = "Configure your Hold key";
+    }
   }
 
   function applySnapshot(snapshot) {
@@ -308,7 +250,6 @@
       recordingFallbackStartMs = snapshot.recording_started_at_ms || Date.now();
     } else if (!snapshot.recording) {
       recordingFallbackStartMs = null;
-      targetAudioLevel = 0;
     }
 
     $("phase").textContent = snapshot.phase;
@@ -328,18 +269,6 @@
     hero.classList.toggle("is-recording", Boolean(snapshot.recording));
     hero.classList.toggle("is-processing", Boolean(busy && !snapshot.recording));
     hero.classList.toggle("is-error", Boolean(snapshot.error && !busy));
-
-    const heroPill = $("hero-state-pill");
-    heroPill.className = `state-badge ${
-      snapshot.recording
-        ? "tone-recording"
-        : busy
-          ? "tone-warning"
-          : snapshot.error
-            ? "tone-danger"
-            : "tone-success"
-    }`;
-    $("hero-phase-text").textContent = snapshot.phase;
 
     syncLiveVisuals();
 
@@ -474,7 +403,7 @@
 
     const stripNodes = summary.items.map((item) => {
       const link = document.createElement("a");
-      link.href = "#settings";
+      link.href = "#settings/" + item.id;
       link.className = `setup-strip-item tone-${item.status}`;
       link.title = item.detail;
 
@@ -830,7 +759,15 @@
       if (attempt.raw_text) {
         const text = document.createElement("p");
         text.className = "attempt-text";
-        text.textContent = attempt.raw_text;
+        if (attempt.processed_text) {
+          const output = document.createElement("p");
+          output.className = "attempt-text";
+          output.textContent = attempt.processed_text;
+          item.append(output);
+          text.textContent = "Original: " + attempt.raw_text;
+        } else {
+          text.textContent = attempt.raw_text;
+        }
         item.append(text);
       } else if (attempt.error) {
         const err = document.createElement("p");
@@ -1057,8 +994,18 @@
     if (hasTranscriptText) {
       const transcript = document.createElement("p");
       transcript.className = "transcript";
-      transcript.textContent = recording.raw_text;
+      transcript.textContent = recording.processed_text ?? recording.raw_text;
       card.append(transcript);
+      if (recording.processed_text) {
+        const original = document.createElement("details");
+        original.className = "card-disclosure";
+        original.append(buildDisclosureSummary("Original before dictionary"));
+        const raw = document.createElement("p");
+        raw.className = "attempt-text";
+        raw.textContent = recording.raw_text;
+        original.append(raw);
+        card.append(original);
+      }
     }
 
     if (recording.detail && (!failure || recording.detail !== failure.hint)) {
@@ -1205,7 +1152,6 @@
 
   window.addEventListener("hashchange", navigate);
   navigate();
-  buildWaveformBars();
   renderModelCards();
   renderSetupStatus(null);
 
@@ -1246,7 +1192,6 @@
   );
 
   $("cancel").addEventListener("click", () => action("cancel", () => call("cancel_dictation")));
-  $("hero-cancel").addEventListener("click", () => action("cancel", () => call("cancel_dictation")));
 
   $("refresh").addEventListener("click", () =>
     action("refresh", () => refreshInputs(), "Input devices refreshed.")
@@ -1345,11 +1290,7 @@
       applySnapshot(event.payload);
     });
     await window.__TAURI__?.event.listen("dictation-level", (event) => {
-      const level = Number(event.payload);
-      targetAudioLevel = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 0;
-      if (canAnimateLiveVisuals() && (latestSnapshot.recording || targetAudioLevel > 0)) {
-        ensureWaveformRunning();
-      }
+      wave.setLevel(Number(event.payload));
     });
 
     savedSettings = await call("get_settings");
@@ -1400,7 +1341,7 @@
   window.addEventListener("pagehide", () => {
     audioRegistry.revokeAll();
     if (timerIntervalId !== null) clearInterval(timerIntervalId);
-    if (waveRafId !== null) cancelAnimationFrame(waveRafId);
+    wave.setActive(false);
   });
 
   // Read the packaged host version; do not maintain a separate frontend version.
@@ -1408,8 +1349,8 @@
     .getVersion()
     .then((version) => {
       $("app-version").textContent = `v${version}`;
-      $("app-version").setAttribute("aria-label", `Dipper version ${version}`);
-      $("app-version").title = `Dipper ${version}`;
+      $("app-version").setAttribute("aria-label", `Feder version ${version}`);
+      $("app-version").title = `Feder ${version}`;
     })
     .catch(() => {
       $("app-version").textContent = "Version unavailable";

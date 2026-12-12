@@ -108,7 +108,7 @@ so those results do not rank it on Dipper's workstation. It is not included in t
 
 No cleanup model is selected. Model choice, runtime supervision, processed-text
 storage and failure behavior still need the reviewed next-slice contract in
-[issue #14](https://github.com/KyleDerZweite/dipper/issues/14).
+[issue #14](https://github.com/KyleDerZweite/feder/issues/14).
 
 ## Spoken self-corrections and checks
 

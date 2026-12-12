@@ -34,11 +34,11 @@ class Delivery(unittest.TestCase):
         self.journal = self.args.data_dir / 'journal.sqlite3'
         self.journal.write_bytes(b'untouched-journal')
 
-    def bundle(self, identity):
+    def bundle(self, identity, binary='dipper'):
         root = self.root / identity
         root.mkdir()
         files = []
-        names = ['dipper', 'dipper-worker', 'dipper-clipboard', 'launch', 'install.py',
+        names = [binary, 'dipper-worker', 'dipper-clipboard', 'launch', 'install.py',
                  'logo.png', 'WHISPER-LICENSE', 'runtime/build/bin/libwhisper.so',
                  'runtime/build/bin/libwhisper.so.1', 'runtime/build/bin/libggml.so.0',
                  'runtime/build/bin/libggml-base.so.0', 'runtime/build/bin/libggml-cpu.so.0',
@@ -65,14 +65,35 @@ class Delivery(unittest.TestCase):
 
     def test_install_upgrade_and_rollback_preserve_user_data(self):
         a = self.install('release-a')
-        b = self.install('release-b')
+        self.args.bundle = self.bundle('release-b', binary='feder')
+        manifest = self.args.bundle / 'release.json'
+        manifest.write_text(json.dumps({**json.loads(manifest.read_text()), 'product_name': 'Feder'}))
+        b = installer.activate(self.args)
+        self.assertEqual((self.args.bin_dir / 'feder').resolve(), Path(b['current']) / 'launch')
+        icon_id = 'io.github.KyleDerZweite.dipper'
+        icon = self.root / 'icons/hicolor/512x512/apps' / (icon_id + '.png')
+        self.assertEqual(icon.resolve(), Path(b['current']) / 'logo.png')
+        for entry in self.args.applications_dir.glob('*.desktop'):
+            self.assertIn(f'Icon={icon_id}\n', entry.read_text())
+            self.assertIn('Name=Feder\n', entry.read_text())
         self.assertEqual(Path(b['previous']), Path(a['current']))
         self.args.rollback = True
         rolled = installer.activate(self.args)
         self.assertEqual(rolled['release_id'], 'release-a')
+        self.assertEqual(icon.resolve(), Path(a['current']) / 'logo.png')
+        self.assertIn('Name=Dipper\n', (self.args.applications_dir / 'dipper.desktop').read_text())
         self.assert_preserved()
         self.assertEqual(json.loads(self.settings.read_text())['native_lib_dir'], str(self.args.prefix / 'current/runtime/build/bin'))
         self.assertEqual(Path(a['settings_backup']).joinpath('metadata.json').stat().st_mode & 0o777, 0o600)
+
+    def test_custom_theme_icon_is_preserved(self):
+        icon = self.root / 'icons/hicolor/512x512/apps/io.github.KyleDerZweite.dipper.png'
+        icon.parent.mkdir(parents=True)
+        icon.write_bytes(b'custom')
+        self.install('release-a')
+        self.assertEqual(icon.read_bytes(), b'custom')
+        entry = (self.args.applications_dir / 'dipper.desktop').read_text()
+        self.assertIn(f'Icon={self.args.prefix}/current/logo.png\n', entry)
 
     def test_corruption_rejected_before_settings_or_link_mutation(self):
         self.args.bundle = self.bundle('corrupt')
@@ -174,7 +195,7 @@ class Delivery(unittest.TestCase):
                                      '--prefix', str(self.args.prefix)],
                                     env={**os.environ, 'XDG_RUNTIME_DIR': str(runtime)}, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn(b'Quit Dipper', result.stderr)
+        self.assertIn(b'Quit Feder', result.stderr)
         self.assertFalse(self.args.prefix.exists())
 
 

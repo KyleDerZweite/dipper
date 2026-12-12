@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and specs for Dipper live in https://github.com/KyleDerZweite/dipper/issues. Use the `gh` CLI for tracker operations.
+Issues and specs for Dipper live in https://github.com/KyleDerZweite/feder/issues. Use the `gh` CLI for tracker operations.
 
 ## Conventions
 

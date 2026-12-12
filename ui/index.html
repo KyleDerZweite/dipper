@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dipper</title>
+  <title>Feder</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,10 +11,10 @@
 <a class="skip-link" href="#main-content">Skip to content</a>
 <div class="app-frame">
   <div class="app-shell">
-    <aside class="sidebar" aria-label="Dipper sidebar">
-      <a class="brand" href="#dictation" aria-label="Dipper, Dictation">
+    <aside class="sidebar" aria-label="Feder sidebar">
+      <a class="brand" href="#dictation" aria-label="Feder, Dictation">
         <img src="logo.png" alt="" width="32" height="32">
-        <span class="brand-text">Dipper</span>
+        <span class="brand-text">Feder</span>
       </a>
       <nav aria-label="Main navigation">
         <a class="nav-link" href="#dictation" aria-label="Dictation" title="Dictation">
@@ -25,6 +25,10 @@
           <svg class="icon" aria-hidden="true"><use href="icons.svg#icon-journal"/></svg>
           <span class="nav-label">Journal</span>
           <span id="nav-recovery-badge" class="nav-badge" hidden>0</span>
+        </a>
+        <a class="nav-link" href="#dictionary" aria-label="Dictionary" title="Dictionary">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#icon-dictionary"/></svg>
+          <span class="nav-label">Dictionary</span>
         </a>
         <a class="nav-link" href="#settings" aria-label="Settings" title="Settings">
           <svg class="icon" aria-hidden="true"><use href="icons.svg#icon-settings"/></svg>
@@ -68,38 +72,22 @@
         <section id="view-dictation" class="view dictation-view" aria-label="Dictation">
           <section id="dictation-hero" class="hero-card" aria-label="Live dictation status">
             <div class="hero-top">
-              <div class="hero-heading">
-                <span id="hero-state-pill" class="state-badge tone-muted">
-                  <span id="hero-dot" class="state-dot" aria-hidden="true"></span>
-                  <span id="hero-phase-text">Starting</span>
-                </span>
-                <p id="hold-instruction" class="prompt-title">Configure your Hold key</p>
-              </div>
-              <div class="hero-indicators">
-                <span id="elapsed-timer" class="elapsed-timer" aria-label="Recording duration">00:00</span>
-                <kbd id="binding" class="keycap" title="Effective Hold shortcut">Unassigned</kbd>
-              </div>
+              <p id="hold-instruction" class="prompt-title">Configure your Hold key</p>
+              <span id="elapsed-timer" class="elapsed-timer" aria-label="Recording duration">00:00</span>
             </div>
 
             <div id="dictation-waveform" class="waveform" aria-hidden="true"></div>
 
-            <div class="hero-footer">
-              <div class="hero-chips">
-                <a href="#settings" class="meta-chip" aria-label="Microphone settings">
-                  <svg class="icon icon-sm" aria-hidden="true"><use href="icons.svg#icon-mic"/></svg>
-                  <span id="input-summary">Loading input devices…</span>
-                </a>
-                <a href="#settings" class="meta-chip" aria-label="Recognition model settings">
-                  <svg class="icon icon-sm" aria-hidden="true"><use href="icons.svg#icon-cpu"/></svg>
-                  <span id="recognition-summary">Loading recognition settings…</span>
-                </a>
-              </div>
-              <button id="hero-cancel" type="button" class="danger-button hero-cancel" hidden>
-                <svg class="icon icon-sm" aria-hidden="true"><use href="icons.svg#icon-stop"/></svg>
-                <span>Cancel</span>
-              </button>
+            <div class="hero-chips">
+              <a href="#settings/input" class="meta-chip" aria-label="Microphone settings">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="icons.svg#icon-mic"/></svg>
+                <span id="input-summary">Loading input devices…</span>
+              </a>
+              <a href="#settings/profile" class="meta-chip" aria-label="Recognition model settings">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="icons.svg#icon-cpu"/></svg>
+                <span id="recognition-summary">Loading recognition settings…</span>
+              </a>
             </div>
-            <p class="hold-note">Focus a target application field and hold only your configured key during dictation.</p>
           </section>
 
           <section id="dictation-recovery" class="recovery-callout" aria-live="polite" hidden>
@@ -117,9 +105,9 @@
 
           <section id="last-transcript" class="card last-transcript" aria-label="Latest transcript"></section>
 
-          <section id="setup-strip" class="card setup-strip" aria-label="Setup readiness">
+          <section id="setup-strip" class="setup-strip" aria-label="Setup readiness">
             <div class="setup-strip-header">
-              <span class="setup-strip-title">Setup readiness</span>
+              <span class="setup-strip-title">Setup</span>
               <a href="#settings" class="text-link compact-link">
                 <span>Configure</span>
                 <svg class="icon icon-sm" aria-hidden="true"><use href="icons.svg#icon-arrow"/></svg>
@@ -165,6 +153,59 @@
           <div id="journal" class="journal" aria-busy="true">
             <p class="empty">Loading recordings…</p>
           </div>
+        </section>
+
+        <section id="view-dictionary" class="view" aria-label="Dictionary" hidden>
+          <form id="dictionary-form" autocomplete="off">
+            <fieldset id="dictionary-fields" disabled>
+              <div class="card settings-card">
+                <div>
+                  <h2 class="section-heading">Contextual corrections</h2>
+                  <p class="section-subtitle">Feder changes a word only when its neighbors match an example. If a keep example also matches, the original stays.</p>
+                </div>
+                <div id="dictionary-suggestions">
+                  <p class="section-subtitle">Choose a suggestion to review its examples. Save to activate.</p>
+                  <div class="dictionary-actions" id="dictionary-presets"></div>
+                </div>
+                <div>
+                  <p id="dictionary-empty" class="section-subtitle">No active rules.</p>
+                  <div class="dictionary-row" id="dictionary-columns" hidden>
+                    <span>Heard</span><span></span><span>Replace with</span>
+                  </div>
+                  <div id="dictionary-rows"></div>
+                </div>
+                <div id="dictionary-test" hidden>
+                  <label for="dictionary-sample">Try a sentence</label>
+                  <input id="dictionary-sample" maxlength="512" placeholder="Test your changes before saving" spellcheck="false">
+                  <output id="dictionary-result" for="dictionary-sample"></output>
+                </div>
+                <div class="dictionary-actions">
+                  <button type="button" class="secondary-button" id="add-word">+ Add word</button>
+                  <button type="submit" class="primary-button" id="save-dictionary" disabled>Save dictionary</button>
+                </div>
+              </div>
+            </fieldset>
+            <p id="dictionary-status" class="section-subtitle" role="status">Loading dictionary…</p>
+            <button type="button" class="secondary-button" id="reload-dictionary" hidden>Retry</button>
+          </form>
+          <template id="dictionary-row">
+            <div class="dictionary-entry">
+              <div class="dictionary-row">
+                <input name="heard" aria-label="Heard" placeholder="One word" required maxlength="128" spellcheck="false">
+                <span aria-hidden="true">→</span>
+                <input name="replacement" aria-label="Replace with" placeholder="Your spelling" required maxlength="256" spellcheck="false">
+                <button type="button" class="quiet-button" aria-label="Remove correction" title="Remove correction">
+                  <svg class="icon" aria-hidden="true"><use href="icons.svg#icon-close"/></svg>
+                </button>
+              </div>
+              <details>
+                <summary>Context examples</summary>
+                <p class="section-subtitle">Include the heard word in each phrase. Separate phrases with semicolons. Dotted version numbers match any version.</p>
+                <label>Change in<textarea name="examples" rows="2" maxlength="2048" placeholder="GPT 6.2 Soul; Soul medium" spellcheck="false"></textarea></label>
+                <label>Keep in (optional)<textarea name="exceptions" rows="2" maxlength="2048" placeholder="Yuna Soul; Soul music" spellcheck="false"></textarea></label>
+              </details>
+            </div>
+          </template>
         </section>
 
         <section id="view-settings" class="view settings-view" aria-label="Settings" hidden>
@@ -265,6 +306,8 @@
 
 <script src="journal_format.js"></script>
 <script src="transcript.js"></script>
+<script src="waveform.js"></script>
+<script src="dictionary.js"></script>
 <script src="app.js"></script>
 <script src="window.js"></script>
 </body>

@@ -15,6 +15,23 @@ Rust core and Tauri desktop are accepted in [ADR-0002](adr/0002-rust-core-tauri-
 The implementation contract below consolidates accepted scope and technical choices. Independent Worker, Capture/Journal, and Desktop reviews found no remaining contract blockers. The useful raw implementation and dated integration evidence are recorded in the
 [development guide](development.md). Full-pilot acceptance remains separate.
 
+## Dictionary processing
+
+Feder stores opt-in replacements in `dictionary.json` beside `settings.json`.
+Keeping this file separate lets older releases read settings unchanged.
+Each rule supplies positive and negative context examples. The core compares
+adjacent words on either side of each candidate against these examples, ignoring
+case and generalizing dotted version numbers. A positive match is required and
+a negative match vetoes it. Missing context, including legacy rules without
+examples, leaves the original intact. The preview and insertion use the same
+deterministic matcher. There is no background learning or model download.
+Replacement text does not trigger other rules. A changed output is persisted as `processed_text`
+in the attempt details alongside the original `raw_text` column before dispatch.
+Dictionary errors retain the original and suppress automatic insertion.
+Journal retries use the current dictionary and never dispatch. Journal Copy
+prefers the stored result and falls back to the original for unchanged or legacy
+attempts. No prompt, model or audio changes are involved.
+
 ## Evidence and limits
 
 The preserved local experiment at `prototype/native-recorder`, revision
@@ -36,9 +53,11 @@ capture and voice-to-T3 delivery rather than shipping capture-only first.
 Light cleanup and spoken self-corrections remain pilot requirements for the
 following slice; raw output is not final pilot acceptance.
 
-Dipper runs as a background/tray app. UI polishing is deferred. The first slice
-still needs clear recording, processing, cancellation, and error feedback;
-no polished overlay design has been selected.
+Dipper runs as a background/tray app. During recording, a small bottom-center
+Wayland layer surface mirrors the microphone level shown in the main window
+and Quick Panel. It requests no keyboard input and has an empty input region.
+The compositor chooses the output. The surface disappears when recording ends.
+If layer shell is unavailable, dictation and tray feedback continue without it.
 
 The owner wants desktop interaction to feel as native as possible. Use that
 goal to evaluate KDE integration, shortcut configuration, status feedback,
@@ -156,7 +175,7 @@ accepted goals, not measured app behavior. Cancellation, busy behavior, worker
 failure, and stale-result suppression still need a reviewed contract. Do not
 resume prototype iterations to establish these app-specific checks.
 
-[Streaming recognition and cleanup](https://github.com/KyleDerZweite/dipper/issues/11)
+[Streaming recognition and cleanup](https://github.com/KyleDerZweite/feder/issues/11)
 are deferred optimizations. They may reduce work remaining after release, but
 repeated inference can increase resource use.
 Interim text can change with later speech, including spoken self-corrections.
@@ -469,7 +488,7 @@ window hides it. Recording and processing have visible tray/status feedback.
 The window lists input devices, model/runtime settings, the effective Hold key,
 recent Journal outcomes, and explicit transcript Copy. Setup can be revisited
 without stealing focus during an active dictation. Updaters, installers,
-mobile UI, polished overlays, Replay, and final pilot acceptance are later work.
+mobile UI, Replay, and final pilot acceptance are later work.
 
 ### Acceptance and review
 
