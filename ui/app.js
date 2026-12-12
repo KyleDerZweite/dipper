@@ -23,6 +23,7 @@
   let binding = null;
   let savedSettings = null;
   let selectedModelProfile = "large_v3_turbo_q8_0";
+  let modelDownloadRunning = false;
   let inputCatalog = null;
   let journalRefresh = null;
   let journalDirty = false;
@@ -334,6 +335,24 @@
     syncModelCardSelection();
     synchronizeControls();
     scheduleSetupCheck(0);
+    refreshModelDownloadInfo().catch(() => {});
+  }
+
+  function setModelDownloadRunning(running) {
+    modelDownloadRunning = running;
+    $("download-model").disabled = running;
+    $("cancel-model-download").hidden = !running;
+    $("model-download-progress").hidden = !running;
+    if (!running) $("model-download-progress").value = 0;
+  }
+
+  async function refreshModelDownloadInfo() {
+    if (modelDownloadRunning) return;
+    const info = await call("get_model_download", { profile: selectedModelProfile });
+    $("model-download-status").textContent = info.downloaded
+      ? `Downloaded (${F.formatBytes(info.size_bytes)})`
+      : `Not downloaded (${F.formatBytes(info.size_bytes)})`;
+    $("download-model").textContent = info.downloaded ? "Re-check download" : "Download selected model";
   }
 
   function renderModelCards() {
@@ -1279,6 +1298,27 @@
     action("kde-shortcuts", () => call("open_shortcut_settings"))
   );
 
+  $("download-model").addEventListener("click", async () => {
+    if (modelDownloadRunning) return;
+    setModelDownloadRunning(true);
+    $("model-download-status").textContent = "Downloading…";
+    try {
+      const path = await call("download_model", { profile: selectedModelProfile });
+      $("model").value = path;
+      feedback("Model downloaded. Save settings to use it.", false);
+      scheduleSetupCheck(0);
+    } catch (error) {
+      feedback(String(error), true);
+    } finally {
+      setModelDownloadRunning(false);
+      refreshModelDownloadInfo().catch(() => {});
+    }
+  });
+
+  $("cancel-model-download").addEventListener("click", () =>
+    call("cancel_model_download").catch(() => {})
+  );
+
   async function initialize() {
     await window.__TAURI__?.event.listen("navigate-view", (event) => {
       if (Object.hasOwn(titles, event.payload)) {
@@ -1292,11 +1332,20 @@
     await window.__TAURI__?.event.listen("dictation-level", (event) => {
       wave.setLevel(Number(event.payload));
     });
+    await window.__TAURI__?.event.listen("model-download-progress", (event) => {
+      const { downloaded, total } = event.payload || {};
+      const bar = $("model-download-progress");
+      if (!bar || !total) return;
+      bar.hidden = false;
+      bar.value = Math.min(1000, Math.round((downloaded / total) * 1000));
+      $("model-download-status").textContent = `${F.formatBytes(downloaded)} / ${F.formatBytes(total)}`;
+    });
 
     savedSettings = await call("get_settings");
     selectedModelProfile = savedSettings.model_profile || "large_v3_turbo_q8_0";
     renderModelCards();
     updateRecognitionSummary();
+    refreshModelDownloadInfo().catch(() => {});
 
     const profileMeta = F.getModelProfileMeta(selectedModelProfile);
     $("model").placeholder = `/path/to/${profileMeta.defaultFilename}`;
