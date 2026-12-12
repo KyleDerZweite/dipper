@@ -11,8 +11,8 @@
       "model": {
         "kind": "whisper",
         "model": "Whisper large-v3-turbo f16",
-        "binary": "${DIPPER_WHISPER_DIR}/build/bin/whisper-cli",
-        "weights": "${DIPPER_WHISPER_DIR}/models/ggml-large-v3-turbo.bin",
+        "binary": "${FEDER_WHISPER_DIR}/build/bin/whisper-cli",
+        "weights": "${FEDER_WHISPER_DIR}/models/ggml-large-v3-turbo.bin",
         "runtime_revision": "whisper.cpp 0c7be696371069e0baa2515ed7aa08d5a5473aa6",
         "timeout_s": 300
       }
@@ -60,9 +60,9 @@
       "model": {
         "kind": "lfm-audio",
         "model": "LFM3-Audio-2B Q4_K_M",
-        "binary": "${DIPPER_BENCH_LLAMA}/llama-cli",
-        "weights": "${DIPPER_BENCH_MODELS}/audio-Q4_K_M.gguf",
-        "projector": "${DIPPER_BENCH_MODELS}/projector-parallel.gguf",
+        "binary": "${FEDER_BENCH_LLAMA}/llama-cli",
+        "weights": "${FEDER_BENCH_MODELS}/audio-Q4_K_M.gguf",
+        "projector": "${FEDER_BENCH_MODELS}/projector-parallel.gguf",
         "weights_sha256": "9a773289bd321ed879cd3a76545f6aca506e403851a45fb315420aee45625be2",
         "projector_sha256": "2b6648b1fd48af16aa0877b0592b144d15070783673e038a379fdbc51d40e365",
         "runtime_revision": "llama.cpp b11960",
@@ -112,8 +112,8 @@
       "model": {
         "kind": "whisper",
         "model": "Whisper large-v3-turbo f16",
-        "binary": "${DIPPER_WHISPER_DIR}/build/bin/whisper-cli",
-        "weights": "${DIPPER_WHISPER_DIR}/models/ggml-large-v3-turbo.bin",
+        "binary": "${FEDER_WHISPER_DIR}/build/bin/whisper-cli",
+        "weights": "${FEDER_WHISPER_DIR}/models/ggml-large-v3-turbo.bin",
         "runtime_revision": "whisper.cpp 0c7be696371069e0baa2515ed7aa08d5a5473aa6",
         "timeout_s": 300
       }
@@ -129,9 +129,9 @@
       "model": {
         "kind": "lfm-audio",
         "model": "LFM3-Audio-2B Q4_K_M",
-        "binary": "${DIPPER_BENCH_LLAMA}/llama-cli",
-        "weights": "${DIPPER_BENCH_MODELS}/audio-Q4_K_M.gguf",
-        "projector": "${DIPPER_BENCH_MODELS}/projector-parallel.gguf",
+        "binary": "${FEDER_BENCH_LLAMA}/llama-cli",
+        "weights": "${FEDER_BENCH_MODELS}/audio-Q4_K_M.gguf",
+        "projector": "${FEDER_BENCH_MODELS}/projector-parallel.gguf",
         "weights_sha256": "9a773289bd321ed879cd3a76545f6aca506e403851a45fb315420aee45625be2",
         "projector_sha256": "2b6648b1fd48af16aa0877b0592b144d15070783673e038a379fdbc51d40e365",
         "runtime_revision": "llama.cpp b11960",
@@ -149,8 +149,8 @@
       "model": {
         "kind": "whisper",
         "model": "Whisper large-v3-turbo f16",
-        "binary": "${DIPPER_WHISPER_DIR}/build/bin/whisper-cli",
-        "weights": "${DIPPER_WHISPER_DIR}/models/ggml-large-v3-turbo.bin",
+        "binary": "${FEDER_WHISPER_DIR}/build/bin/whisper-cli",
+        "weights": "${FEDER_WHISPER_DIR}/models/ggml-large-v3-turbo.bin",
         "runtime_revision": "whisper.cpp 0c7be696371069e0baa2515ed7aa08d5a5473aa6",
         "timeout_s": 300
       }
@@ -166,9 +166,9 @@
       "model": {
         "kind": "lfm-audio",
         "model": "LFM3-Audio-2B Q4_K_M",
-        "binary": "${DIPPER_BENCH_LLAMA}/llama-cli",
-        "weights": "${DIPPER_BENCH_MODELS}/audio-Q4_K_M.gguf",
-        "projector": "${DIPPER_BENCH_MODELS}/projector-parallel.gguf",
+        "binary": "${FEDER_BENCH_LLAMA}/llama-cli",
+        "weights": "${FEDER_BENCH_MODELS}/audio-Q4_K_M.gguf",
+        "projector": "${FEDER_BENCH_MODELS}/projector-parallel.gguf",
         "weights_sha256": "9a773289bd321ed879cd3a76545f6aca506e403851a45fb315420aee45625be2",
         "projector_sha256": "2b6648b1fd48af16aa0877b0592b144d15070783673e038a379fdbc51d40e365",
         "runtime_revision": "llama.cpp b11960",

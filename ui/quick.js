@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const F = window.DipperFormat;
+  const F = window.FederFormat;
   const $ = (id) => document.getElementById(id);
   const invoke = window.__TAURI__?.core.invoke;
 
@@ -12,7 +12,7 @@
   let latestRows = [];
   let currentBinding = null;
 
-  const wave = window.DipperWaveform($("quick-waveform"));
+  const wave = window.FederWaveform($("quick-waveform"));
   let timerIntervalId = null;
   let fallbackStartMs = null;
 
@@ -31,7 +31,7 @@
     return invoke(name, args);
   }
 
-  const lastTranscript = window.DipperTranscript.mount(
+  const lastTranscript = window.FederTranscript.mount(
     $("last-transcript"),
     call,
     feedback,

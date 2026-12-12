@@ -4,7 +4,7 @@ This document records the current product direction. The broader first-release f
 
 ## Accepted pilot scope
 
-On 2026-10-13, Kyle selected the core shortcut, dictation, and insertion workflow with configurable data retention and explicit correction for the first pilot. Kyle's pilot uses comprehensive retention of recordings, recognition attempts, processing results, corrections, and diagnostic logs. Other users must be able to retain less data. Feature parity is not a project requirement. Wispr Flow and Superwhisper are sources of optional ideas; select features only when they serve Dipper's workflow. T3 is the primary target, hold-to-record is mandatory, and the accepted latency ceiling is 30 seconds for recordings up to two minutes. The [pilot contract](pilot.md) records the accepted quality rules, baseline-first resource evaluation, and pilot storage-full behavior. Detailed recovery design and future retention limits belong to issue #4.
+On 2026-10-13, Kyle selected the core shortcut, dictation, and insertion workflow with configurable data retention and explicit correction for the first pilot. Kyle's pilot uses comprehensive retention of recordings, recognition attempts, processing results, corrections, and diagnostic logs. Other users must be able to retain less data. Feature parity is not a project requirement. Wispr Flow and Superwhisper are sources of optional ideas; select features only when they serve Feder's workflow. T3 is the primary target, hold-to-record is mandatory, and the accepted latency ceiling is 30 seconds for recordings up to two minutes. The [pilot contract](pilot.md) records the accepted quality rules, baseline-first resource evaluation, and pilot storage-full behavior. Detailed recovery design and future retention limits belong to issue #4.
 
 ## Current development direction
 
@@ -20,13 +20,13 @@ The owner accepted the recorder/transcription experiment as a sufficient
 provisional baseline on 2026-10-13. Proceed toward the real app and stop further
 prototype iterations. Additional recordings can be collected incrementally;
 corpus completion is not an app-start gate. The [preparation plan](preparation.md)
-records the preserved evidence and separate final acceptance work. The subsequent foundation decision is an independent Dipper app, recorded in
-[ADR-0001](adr/0001-own-dipper-app.md). Rust core and Tauri desktop are accepted in [ADR-0002](adr/0002-rust-core-tauri-desktop.md).
+records the preserved evidence and separate final acceptance work. The subsequent foundation decision is an independent Feder app, recorded in
+[Decisions](decisions.md). Rust core and Tauri desktop are accepted in [Decisions](decisions.md).
 Mobile UI and license remain separate decisions. The accepted initial model
 policy loads a worker on hold and exits it after each job, as recorded in
 [app design](app-design.md#accepted-model-lifetime). Journal
 metadata and lossless audio storage are accepted in
-[ADR-0003](adr/0003-journal-storage.md).
+[Decisions](decisions.md).
 
 ## Platform direction
 
@@ -52,14 +52,14 @@ not a requirement to add before the first raw-chain slice.
 ## Everyday desktop preparation
 
 On 2026-10-15, Kyle requested freer insertion into the field he has already
-focused. Dipper uses the original external KWin window for admission and Paste,
+focused. Feder uses the original external KWin window for admission and Paste,
 without Accessibility field qualification or an app allowlist. The target app
-handles Ctrl+V. Dipper does not distinguish password or read-only fields and does
+handles Ctrl+V. Feder does not distinguish password or read-only fields and does
 not follow focus to another window. Preserve permanent focus-departure
 revocation, cancellation, worker lifetime and Journal fallback. The
 [cross-app contract](cross-app-insertion.md) owns current behavior and supersedes
 the stricter field contract and single-frame proposal. Dispatch stays unverified
-until actual target acceptance is observed; Dipper never sends Enter or retries.
+until actual target acceptance is observed; Feder never sends Enter or retries.
 
 UI polishing remains deferred. Model library/download/Reload, Corrections and
 retention, and installable desktop delivery are separately reviewed useful slices
@@ -97,12 +97,11 @@ limits, and deletion behavior remain open. Optional features must support these
 priorities and concrete user scenarios.
 
 German dictation with English keywords needs its own evaluation. Manufacturer
-benchmarks and performance on other hardware do not establish Dipper's quality
+benchmarks and performance on other hardware do not establish Feder's quality
 or latency on the target PC.
 
 ## Optional feature ideas
 
-On 2026-10-29, Kyle shelved the [FreeFlow comparison](freeflow-research.md).
 No FreeFlow-inspired feature or experiment is scheduled. Hold remains preferred;
 realtime recognition is interesting but has no current priority. Kyle sees more
 potential in a future configurable keyword library with explicit replacements,

@@ -1,7 +1,7 @@
 //! A click-through layer surface. No toplevel, activation or keyboard focus.
 use anyhow::Result;
 use cairo::{Context, Format, ImageSurface, LinearGradient};
-use dipper_core::dictation::DictationSnapshot;
+use feder_core::dictation::DictationSnapshot;
 use rustix::fs::{MemfdFlags, memfd_create};
 use std::{
     f64::consts::PI,
@@ -125,7 +125,7 @@ fn show(
         &surface,
         None,
         shell::Layer::Overlay,
-        "dipper-recording".into(),
+        "feder-recording".into(),
         &q,
         (),
     );
@@ -136,7 +136,7 @@ fn show(
     surface.commit();
 
     let mut pill = Pill::default();
-    let file = File::from(memfd_create("dipper-wave", MemfdFlags::CLOEXEC)?);
+    let file = File::from(memfd_create("feder-wave", MemfdFlags::CLOEXEC)?);
     let bytes = SIZE * pill.in_use.len() as i32;
     file.set_len(bytes as u64)?;
     let pool = shm.create_pool(file.as_fd(), bytes, &q, ());

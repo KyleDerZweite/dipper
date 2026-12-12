@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a failure in Dipper.
+description: Report a failure in Feder.
 labels: [bug, needs-triage]
 body:
   - type: textarea

@@ -1,6 +1,6 @@
 # Recognition and cleanup candidates
 
-Research checked on 2026-10-14 against Dipper revision
+Research checked on 2026-10-14 against Feder revision
 `bb9c34cdfa4f6d48ec7edf1ee99820e87b2c58a7` and primary sources. The owner asked to
 try Whisper large-v3-turbo and revisit light cleanup, including a spoken revision
 such as `3, ach nee, doch 4`. The owner subsequently selected Turbo as the live recognition default and
@@ -33,16 +33,16 @@ testing it as a faster candidate, not assuming equivalent quality.
 
 The parameter counts and multilingual status come from the
 [OpenAI model card](https://huggingface.co/openai/whisper-large-v3-turbo).
-Its automatic language detection and transcription task fit Dipper's accepted
+Its automatic language detection and transcription task fit Feder's accepted
 Auto behavior. German and English need independent checks, including German
 speech containing English technical terms. Automatic detection alone does not
 establish reliable code switching within a recording.
 
 OpenAI lists approximately eight times the relative speed and approximately
 6 GB VRAM for Turbo, compared with approximately 10 GB for large. Those speed
-measurements transcribe English on an NVIDIA A100. They do not predict Dipper's
+measurements transcribe English on an NVIDIA A100. They do not predict Feder's
 RX 7700S Vulkan speed, memory consumption, or release-to-insertion latency.
-Turbo is not trained for speech translation, which Dipper does not request.
+Turbo is not trained for speech translation, which Feder does not request.
 [OpenAI Whisper README](https://github.com/openai/whisper#available-models-and-languages)
 
 The locally pinned whisper.cpp revision
@@ -52,7 +52,7 @@ The locally pinned whisper.cpp revision
 Its loader reads encoder and decoder layer counts from the model file. The
 same revision documents the
 [Vulkan backend](https://github.com/ggml-org/whisper.cpp/blob/0c7be696371069e0baa2515ed7aa08d5a5473aa6/README.md#vulkan-gpu-support).
-These establish a native runtime path for testing Turbo. Before the explicit-profile repair, Dipper's C++ bridge required 32 decoder
+These establish a native runtime path for testing Turbo. Before the explicit-profile repair, Feder's C++ bridge required 32 decoder
 layers and full float16 large-v3 and rejected Turbo in an isolated experiment.
 The reviewed repair now distinguishes explicit large_v3 and large_v3_turbo
 profiles, validating 32 or four decoder layers while preserving F16 and GPU
@@ -103,7 +103,7 @@ conversion and chat template before measuring.
 Llama 3.2 3B Instruct is a fallback candidate with explicitly supported German
 and English. Its license is the custom Llama 3.2 Community License. Meta's
 published quantization performance uses ExecuTorch on an Android OnePlus 12,
-so those results do not rank it on Dipper's workstation. It is not included in the current three-candidate comparison.
+so those results do not rank it on Feder's workstation. It is not included in the current three-candidate comparison.
 [Meta model card](https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct)
 
 No cleanup model is selected. Model choice, runtime supervision, processed-text
@@ -182,7 +182,7 @@ LFS SHA-256 `1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69`.
 The baseline file is 3,095,033,483 bytes. Model weight file size is not measured
 peak RAM or VRAM. The running app's settings were not changed.
 
-A private cloned synthetic Journal was used for the Dipper worker probe. Large-v3
+A private cloned synthetic Journal was used for the Feder worker probe. Large-v3
 completed and reaped; Turbo was rejected by the bridge's full-baseline
 architecture check. No production validation was weakened. Both models were
 then compared through the same pinned native whisper-cli, using Auto, eight
@@ -203,7 +203,7 @@ these are warm-file-cache observations on a desktop with other applications.
 
 Turbo reduced full CLI elapsed by approximately 40% in this tiny sample. These
 measurements are not the app's release-to-insertion latency: the CLI starts
-loading after launch, whereas Dipper overlaps worker preparation with Capture
+loading after launch, whereas Feder overlaps worker preparation with Capture
 and also fingerprints runtime/model artifacts. They do not establish P95/P99,
 general German/English quality, names/numbers/negations, longer recordings,
 cold-file-cache behavior, or matched peak memory. Workers/CLI processes exited
@@ -299,7 +299,7 @@ or private transcripts.
 Qwen3.5-0.8B replaces the old micro candidate. Qwen3.5-2B is the next
 current Qwen candidate to compare with SmolLM3-3B. Both official Qwen3.5
 cards describe non-thinking mode as the default for these sizes. They are
-vision-language models with text generation; Dipper's cleanup comparison
+vision-language models with text generation; Feder's cleanup comparison
 needs only text inference and no vision projector. Their general benchmark
 scores do not establish conservative dictation cleanup quality.
 [Qwen3.5-0.8B model card](https://huggingface.co/Qwen/Qwen3.5-0.8B),
@@ -307,7 +307,7 @@ scores do not establish conservative dictation cleanup quality.
 
 The runtime maintainers publish a
 [Qwen3.5-0.8B GGUF conversion](https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF).
-An Ollama tag is a distribution choice rather than Dipper's runtime requirement.
+An Ollama tag is a distribution choice rather than Feder's runtime requirement.
 Its bundle may include additional projector or draft artifacts. Evaluate the
 actual selected GGUF and required components, rather than comparing tag labels
 or download sizes as if they were measured RAM.

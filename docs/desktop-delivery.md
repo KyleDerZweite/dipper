@@ -13,9 +13,9 @@ in #30. This follows the existing Rust/Tauri/worker/Journal boundaries.
 
 ## Local installation contract
 
-Feder keeps the existing Dipper desktop ID, executable names, and storage paths.
+Feder keeps the existing Feder desktop ID, executable names, and storage paths.
 The installer uses the release manifest's `product_name` for the launcher.
-Rolling back to a release without that field restores the Dipper name.
+Rolling back to a release without that field restores the Feder name.
 GTK uses the full desktop ID for Wayland windows. The installer registers a
 matching hicolor icon pointing to the active release, preserving a pre-existing
 custom icon and using the direct logo path in that case.

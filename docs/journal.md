@@ -65,7 +65,7 @@ Use measured storage growth to inform limits and policy choices in issue #4.
 ## Storage and export
 
 SQLite with separate lossless audio files is accepted in
-[ADR-0003](adr/0003-journal-storage.md). Their writes do
+[Decisions](decisions.md). Their writes do
 not share one atomic transaction, so recovery and consistent export need a
 concrete implementation contract. Unfinished recordings are marked interrupted,
 available data is preserved, and restart performs no automatic insertion. Store private recordings, journals, logs, and credentials

@@ -1,7 +1,7 @@
-# LFM3 evaluation and possible Dipper modes
+# LFM3 evaluation and possible Feder modes
 
 Checked on 2026-10-30. This is an experiment and a product proposal, not an
-accepted change to Dipper's scope or Whisper large-v3-turbo default.
+accepted change to Feder's scope or Whisper large-v3-turbo default.
 
 ## Evaluation contract
 
@@ -48,7 +48,7 @@ Turbo was not rerun under matched conditions.
 
 Manual output comparison found useful spelling changes as well as serious
 regressions relative to the stored transcripts. The current request yielded
-"Dipper" where the previous transcript had "DIPA". Another recording changed
+"Feder" where the previous transcript had "DIPA". Another recording changed
 "Repo" and "auf Vordermann" into "Reparatur" and "auf Vollautom". A different
 output omitted a substantial passage present in the stored transcript. One
 176.25-second recording repeated a paragraph several times and reached the
@@ -66,7 +66,7 @@ add text cleanup merely to conceal recognition omissions or invented wording.
 
 Complete selection, original configuration, raw CLI output, extracted transcript,
 commands, timings and a readable comparison remain under the private workstation
-verification location `~/.local/state/dipper/verification/lfm3-20261030/`.
+verification location `~/.local/state/feder/verification/lfm3-20261030/`.
 The source Journal, recordings, app settings and Ollama service were unchanged.
 No LFM3 text, VL or Omni inference was executed in this Audio replay.
 The subsequent text experiment is recorded below.
@@ -213,7 +213,7 @@ not a ready-made desktop integration.
 
 ## Product recommendation
 
-Keep reliable local text entry as Dipper's immediate purpose. Explore explicit
+Keep reliable local text entry as Feder's immediate purpose. Explore explicit
 Modes for transforming dictated or selected text before considering a general
 desktop assistant. These Modes reuse capture, Journal, cancellation and insertion.
 A general assistant adds action authorization, tool execution, conversation state

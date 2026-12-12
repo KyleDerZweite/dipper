@@ -53,8 +53,8 @@ provisional baseline and ended further prototype work on 2026-10-13. Recordings
 may accumulate incrementally; all 13 slots are not a prerequisite for app design
 or useful implementation slices. Final pilot quality and workflow acceptance
 remain separate from permission to start building. This baseline acceptance does not choose a model or toolchain. The subsequent
-independent-app decision is recorded in [ADR-0001](adr/0001-own-dipper-app.md);
-Rust/Tauri desktop is subsequently accepted in [ADR-0002](adr/0002-rust-core-tauri-desktop.md),
+independent-app decision is recorded in [Decisions](decisions.md);
+Rust/Tauri desktop is subsequently accepted in [Decisions](decisions.md),
 while mobile UI and remaining slice contracts are undecided.
 
 ## Accepted corpus

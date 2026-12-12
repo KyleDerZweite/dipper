@@ -1,6 +1,6 @@
-# Dipper
+# Feder
 
-Dipper's domain is voice dictation, text insertion, and a journal that connects speech with recognition results and explicit corrections.
+Feder's domain is voice dictation, text insertion, and a journal that connects speech with recognition results and explicit corrections.
 
 ## Language
 

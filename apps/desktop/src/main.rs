@@ -3,7 +3,7 @@ mod paths;
 mod quick_panel;
 use anyhow::Result;
 use async_trait::async_trait;
-use dipper_core::{
+use feder_core::{
     audio,
     capture::{Capture, CaptureDiagnostics, InputDevice},
     dictation::{Dictation, DictationSnapshot},
@@ -13,7 +13,7 @@ use dipper_core::{
     settings::Settings,
     target::{DeliveryStatus, DispatchStage, Insertion, InsertionOutcome, TargetPermit},
 };
-use dipper_desktop::{DesktopAdapter, DesktopEvent};
+use feder_desktop::{DesktopAdapter, DesktopEvent};
 use serde::Serialize;
 use std::{
     path::PathBuf,
@@ -827,7 +827,7 @@ fn main() -> Result<()> {
         println!(
             "Feder {} ({})",
             env!("CARGO_PKG_VERSION"),
-            env!("DIPPER_BUILD_REVISION")
+            env!("FEDER_BUILD_REVISION")
         );
         return Ok(());
     }
@@ -869,7 +869,7 @@ fn main() -> Result<()> {
             let cancel = MenuItem::with_id(app, "cancel", "Cancel dictation", false, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Feder", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&status, &settings_item, &cancel, &quit])?;
-            TrayIconBuilder::with_id("dipper").icon(tray_icon(&tray_logo, false, false, false)).tooltip("Feder: Ready").menu(&menu)
+            TrayIconBuilder::with_id("feder").icon(tray_icon(&tray_logo, false, false, false)).tooltip("Feder: Ready").menu(&menu)
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, position, .. } = event {
                         toggle_quick(tray.app_handle(), position.x, position.y);
@@ -898,7 +898,7 @@ fn main() -> Result<()> {
                     let _ = status.set_text(format!("Feder: {}", value.phase));
                     let _ = cancel.set_enabled(value.busy);
                     let _ = settings_item.set_enabled(!value.busy);
-                    if let Some(tray) = handle.tray_by_id("dipper") {
+                    if let Some(tray) = handle.tray_by_id("feder") {
                         let _ = tray.set_tooltip(Some(format!("Feder: {}. {}", value.phase, value.detail)));
                         let _ = tray.set_icon(Some(tray_icon(&tray_logo, value.recording, value.busy, value.error)));
                     }

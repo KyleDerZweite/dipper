@@ -34,11 +34,11 @@ class Delivery(unittest.TestCase):
         self.journal = self.args.data_dir / 'journal.sqlite3'
         self.journal.write_bytes(b'untouched-journal')
 
-    def bundle(self, identity, binary='dipper'):
+    def bundle(self, identity, binary='feder'):
         root = self.root / identity
         root.mkdir()
         files = []
-        names = [binary, 'dipper-worker', 'dipper-clipboard', 'launch', 'install.py',
+        names = [binary, 'feder-worker', 'feder-clipboard', 'launch', 'install.py',
                  'logo.png', 'WHISPER-LICENSE', 'runtime/build/bin/libwhisper.so',
                  'runtime/build/bin/libwhisper.so.1', 'runtime/build/bin/libggml.so.0',
                  'runtime/build/bin/libggml-base.so.0', 'runtime/build/bin/libggml-cpu.so.0',
@@ -70,7 +70,7 @@ class Delivery(unittest.TestCase):
         manifest.write_text(json.dumps({**json.loads(manifest.read_text()), 'product_name': 'Feder'}))
         b = installer.activate(self.args)
         self.assertEqual((self.args.bin_dir / 'feder').resolve(), Path(b['current']) / 'launch')
-        icon_id = 'io.github.KyleDerZweite.dipper'
+        icon_id = 'io.github.KyleDerZweite.feder'
         icon = self.root / 'icons/hicolor/512x512/apps' / (icon_id + '.png')
         self.assertEqual(icon.resolve(), Path(b['current']) / 'logo.png')
         for entry in self.args.applications_dir.glob('*.desktop'):
@@ -81,23 +81,23 @@ class Delivery(unittest.TestCase):
         rolled = installer.activate(self.args)
         self.assertEqual(rolled['release_id'], 'release-a')
         self.assertEqual(icon.resolve(), Path(a['current']) / 'logo.png')
-        self.assertIn('Name=Dipper\n', (self.args.applications_dir / 'dipper.desktop').read_text())
+        self.assertIn('Name=Feder\n', (self.args.applications_dir / 'feder.desktop').read_text())
         self.assert_preserved()
         self.assertEqual(json.loads(self.settings.read_text())['native_lib_dir'], str(self.args.prefix / 'current/runtime/build/bin'))
         self.assertEqual(Path(a['settings_backup']).joinpath('metadata.json').stat().st_mode & 0o777, 0o600)
 
     def test_custom_theme_icon_is_preserved(self):
-        icon = self.root / 'icons/hicolor/512x512/apps/io.github.KyleDerZweite.dipper.png'
+        icon = self.root / 'icons/hicolor/512x512/apps/io.github.KyleDerZweite.feder.png'
         icon.parent.mkdir(parents=True)
         icon.write_bytes(b'custom')
         self.install('release-a')
         self.assertEqual(icon.read_bytes(), b'custom')
-        entry = (self.args.applications_dir / 'dipper.desktop').read_text()
+        entry = (self.args.applications_dir / 'feder.desktop').read_text()
         self.assertIn(f'Icon={self.args.prefix}/current/logo.png\n', entry)
 
     def test_corruption_rejected_before_settings_or_link_mutation(self):
         self.args.bundle = self.bundle('corrupt')
-        (self.args.bundle / 'dipper-worker').write_bytes(b'corrupt')
+        (self.args.bundle / 'feder-worker').write_bytes(b'corrupt')
         with self.assertRaisesRegex(ValueError, 'Checksum'):
             installer.activate(self.args)
         self.assertEqual(self.settings.read_bytes(), self.original)
@@ -173,7 +173,7 @@ class Delivery(unittest.TestCase):
         bundle = self.bundle('environment')
         runtime = self.root / 'runtime'
         runtime.mkdir()
-        default = self.root / 'xdg/dipper/app'
+        default = self.root / 'xdg/feder/app'
         default.mkdir(parents=True)
         default_file = default / 'settings.json'
         default_file.write_bytes(self.original)
@@ -181,7 +181,7 @@ class Delivery(unittest.TestCase):
             '--prefix', str(self.args.prefix), '--applications-dir', str(self.args.applications_dir),
             '--bin-dir', str(self.args.bin_dir)], capture_output=True,
             env={**os.environ, 'XDG_RUNTIME_DIR': str(runtime), 'XDG_DATA_HOME': str(self.root / 'xdg'),
-                 'DIPPER_DATA_DIR': str(self.args.data_dir)})
+                 'FEDER_DATA_DIR': str(self.args.data_dir)})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotEqual(self.settings.read_bytes(), self.original)
         self.assertEqual(default_file.read_bytes(), self.original)
@@ -189,7 +189,7 @@ class Delivery(unittest.TestCase):
     def test_running_app_lock_refuses_cli_install(self):
         runtime = self.root / 'runtime'
         runtime.mkdir()
-        with (runtime / 'dipper-app.lock').open('a+b') as lock:
+        with (runtime / 'feder-app.lock').open('a+b') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             result = subprocess.run(['python3', str(ROOT / 'scripts/install-release.py'),
                                      '--prefix', str(self.args.prefix)],

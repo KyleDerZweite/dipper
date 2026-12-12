@@ -1,6 +1,6 @@
 # Current local speech recognition alternatives
 
-Checked on 2026-10-14 from Dipper `main` at `f99f9d7`, initially clean.
+Checked on 2026-10-14 from Feder `main` at `f99f9d7`, initially clean.
 This is source research for German, English and mixed technical dictation on
 the Ryzen 7840HS / RX 7700S. No model was downloaded or executed, and no live
 setting changed. The measured Whisper large-v3-turbo baseline remains in the
@@ -15,10 +15,10 @@ by themselves establish reliable language changes within one recording.
 
 ## Shortlist
 
-| Candidate | Language and size facts | Why compare it | Main gap for Dipper |
+| Candidate | Language and size facts | Why compare it | Main gap for Feder |
 | --- | --- | --- | --- |
 | Parakeet TDT 0.6B v3 | 600M parameters, 25 European languages including German and English, automatic detection, CC-BY-4.0 | Dedicated ASR with punctuation; native runtime already present in the pinned upstream source | Separate Parakeet API and worker adapter; RX 7700S quality, memory and speed unmeasured |
-| Moonshine Small Streaming, German and English | 123M parameters per language model; Tiny Streaming is 34M; current streaming weights use MIT | CPU-oriented streaming and much smaller models fit resource efficiency and later mobile work | Language-specific checkpoints do not satisfy Dipper's Auto behavior without further design and evidence |
+| Moonshine Small Streaming, German and English | 123M parameters per language model; Tiny Streaming is 34M; current streaming weights use MIT | CPU-oriented streaming and much smaller models fit resource efficiency and later mobile work | Language-specific checkpoints do not satisfy Feder's Auto behavior without further design and evidence |
 | Granite Speech 4.1 2B / 2B NAR | German and English supported; Apache-2.0; runtime catalog reports about 2.3B parameters for the fused stack | AR version adds punctuation and keyword biasing; NAR edits an acoustic CTC hypothesis in one parallel pass | Larger footprint; runtime capability differences and mixed-language fidelity need measurement |
 | Canary 1B v2 | 978M parameters, 25 languages including German and English, CC-BY-4.0 | Dedicated multilingual ASR and punctuation | The checked native runtime requires a language hint and does not detect language automatically |
 | Qwen3-ASR-0.6B | 30 languages including German and English, automatic detection, Apache-2.0 | Smaller ASR sibling could change the earlier latency tradeoff | Previous 1.7B prototype was too slow; the smaller model and a native runtime need fresh evidence |
@@ -32,10 +32,10 @@ Language, architecture and license sources: [NVIDIA Parakeet](https://huggingfac
 
 ## Native runtime paths
 
-Dipper's pinned whisper.cpp revision `0c7be696371069e0baa2515ed7aa08d5a5473aa6`
+Feder's pinned whisper.cpp revision `0c7be696371069e0baa2515ed7aa08d5a5473aa6`
 already includes `parakeet-cli`, a conversion script, a separate `parakeet`
 library and ggml GPU device selection. This makes a standalone Vulkan comparison
-plausible without changing the live app. Dipper's current Whisper bridge still
+plausible without changing the live app. Feder's current Whisper bridge still
 validates Whisper architecture; changing its model path cannot activate Parakeet.
 The local source inspection confirms availability, not successful inference.
 [Pinned CLI documentation](https://github.com/ggml-org/whisper.cpp/blob/0c7be696371069e0baa2515ed7aa08d5a5473aa6/examples/parakeet-cli/README.md),
@@ -46,7 +46,7 @@ checked at `f1dcd15858c4bbba87ca97862b4e448b2cf15b8f`. Its maintainers document
 CPU and Vulkan backends and conversions for Canary, Granite, Qwen3-ASR and
 Voxtral. Their per-model reports include AMD Ryzen 4750U Vulkan runs. Those
 establish a documented AMD path, not RX 7700S performance or a reason to replace
-Dipper's runtime. Its model-family APIs, output behavior and cancellation would
+Feder's runtime. Its model-family APIs, output behavior and cancellation would
 need an isolated compatibility test before integration.
 [Runtime README](https://github.com/handy-computer/transcribe.cpp/tree/f1dcd15858c4bbba87ca97862b4e448b2cf15b8f),
 [Canary AMD report](https://github.com/handy-computer/transcribe.cpp/blob/f1dcd15858c4bbba87ca97862b4e448b2cf15b8f/docs/models/canary-1b-v2.md).
@@ -108,7 +108,7 @@ literal speech; optional cleanup has its own intended-text reference.
 Measure fresh-process load, inference, full-job latency, peak RAM/VRAM and worker
 exit for short, one-minute, two-minute and five-minute recordings. Keep the live
 Journal and app untouched. Do not convert vendor batched throughput, English
-leaderboard WER or a warmed runtime's timings into Dipper P95/P99 promises.
+leaderboard WER or a warmed runtime's timings into Feder P95/P99 promises.
 Then test Moonshine CPU for resource savings and Granite 4.1 for quality if the
 first comparison leaves a useful gap. Any new app adapter needs a reviewed
 contract for Auto behavior, model identity, bounded execution and raw transcript

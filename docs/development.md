@@ -9,17 +9,17 @@ Use Rust 1.95, a C/C++ compiler, GTK 3/WebKitGTK 4.1/AppIndicator development
 packages, and the existing PipeWire runtime. Tests also require Python 3, FFmpeg,
 and Node.js. Node executes the generated KWin-script ordering fixture and checks
 frontend syntax. The local pilot also requires the
-already running user ydotool daemon for Ctrl+V. Dipper does not install or
+already running user ydotool daemon for Ctrl+V. Feder does not install or
 restart that daemon. Portal and KWin integration run in your desktop session.
 
 ## Native dependencies
 
 `scripts/prepare-pipewire-headers.sh` downloads the matching Fedora development
 RPM and extracts headers to a user build cache. It installs no system package
-and restarts no service. Alternatively set `DIPPER_PIPEWIRE_PREFIX` to your
+and restarts no service. Alternatively set `FEDER_PIPEWIRE_PREFIX` to your
 existing header prefix.
 
-Set `DIPPER_WHISPER_DIR` to a whisper.cpp checkout at
+Set `FEDER_WHISPER_DIR` to a whisper.cpp checkout at
 `0c7be696371069e0baa2515ed7aa08d5a5473aa6`, with its matching Vulkan libraries in
 `build/bin`. The development script can use the already available local native
 build. It never modifies the preserved prototype or publishes its data.
@@ -36,13 +36,13 @@ cmake --build /absolute/path/to/whisper.cpp/build --parallel 2
 
 Model weights remain external files. New settings select the float16
 `large_v3_turbo` profile and `models/ggml-large-v3-turbo.bin` inside the data
-directory. `DIPPER_MODEL_PATH` overrides that path for new settings only.
+directory. `FEDER_MODEL_PATH` overrides that path for new settings only.
 Existing settings without a profile retain `large_v3` and their saved path.
 To switch an existing app, select `Whisper large-v3-turbo Q8_0` (recommended efficient default, ~874 MB, `ftype=7`), `Q5_0` (~574 MB, `ftype=8`), or `F16` (`~1.62 GB`, `ftype=1`) in Settings, set its matching GGML model path, check the live setup verification status, and save while idle. The next dictation uses both saved values. Filenames never choose a profile; a mismatched model `ftype` or decoder-layer count fails preparation explicitly and cannot produce an insertion. See the [model efficiency evaluation](model-efficiency-evaluation.md) for RX 7700S measurements.
 
 ```sh
-export DIPPER_WHISPER_DIR=/absolute/path/to/whisper.cpp
-export DIPPER_MODEL_PATH=/absolute/path/to/ggml-large-v3-turbo.bin
+export FEDER_WHISPER_DIR=/absolute/path/to/whisper.cpp
+export FEDER_MODEL_PATH=/absolute/path/to/ggml-large-v3-turbo.bin
 ./scripts/build.sh
 ./scripts/run.sh --show
 ```
@@ -58,18 +58,18 @@ Rust dependency versions; the worker's native revision is checked separately.
 Open Settings and Journal from the tray. Choose System default or an explicit
 microphone. The default is resolved at every recording start; an active recording
 stays attached to its resolved source. Set model and native-library paths, then
-save. Configure Hold and confirm Dipper's own KDE dialog. The effective key is
+save. Configure Hold and confirm Feder's own KDE dialog. The effective key is
 shown after assignment. If startup reports Hold not configured, use Configure
 Hold again; KDE can reuse an existing grant without another dialog. F2 is only
 an initial preference. KDE Shortcuts owns
-changes on GlobalShortcuts v1; Dipper does not remap Caps Lock.
+changes on GlobalShortcuts v1; Feder does not remap Caps Lock.
 
 Focus a supported editable desktop text field, then hold the configured key. Wait for Recording before
 speaking. Use only that key during pilot dictation. Release to finalize audio,
 recognize, and attempt Paste. Do not switch targets if you want automatic
 insertion. Observed departure from the original target window permanently suppresses
 that dictation's insertion, even if you return. The raw text remains in Journal
-for explicit Copy. Dipper never sends Enter or pulls focus back.
+for explicit Copy. Feder never sends Enter or pulls focus back.
 
 Recognition automatically detects the spoken language and transcribes without
 translation. Each new attempt records `language: "auto"` in its configuration.
@@ -85,10 +85,10 @@ and Paste are separate operations with an accepted residual focus race.
 
 ## Data and recovery
 
-The app uses `~/.local/share/dipper/app` for its private database/audio/settings
-and `~/.local/state/dipper/app` for diagnostics. These are separate from the
-preserved experiment and evaluation artifacts. `DIPPER_DATA_DIR` and
-`DIPPER_STATE_DIR` can select disposable stores for tests. Existing data is
+The app uses `~/.local/share/feder/app` for its private database/audio/settings
+and `~/.local/state/feder/app` for diagnostics. These are separate from the
+preserved experiment and evaluation artifacts. `FEDER_DATA_DIR` and
+`FEDER_STATE_DIR` can select disposable stores for tests. Existing data is
 never automatically purged. Initial comprehensive retention is this slice's
 pilot policy, not a universal product default.
 
@@ -97,7 +97,7 @@ Capture diagnostics (ring high-water vs 12 s capacity, PipeWire callback counts,
 Interrupted work is recovered without automatic recognition or insertion.
 Original interrupted or partial audio is preserved read-only and can be previewed or manually transcribed from Journal (`Recover & transcribe`) while keeping the clipboard and target window unchanged. Only one recognition worker runs at a time. A hard system crash can lose an
 unsynchronized tail; checkpoint cadence is not a measured maximum-loss promise.
-Do not remove a store's lock/WAL files while Dipper is running.
+Do not remove a store's lock/WAL files while Feder is running.
 
 ## Verification
 
@@ -173,11 +173,11 @@ qualification settlement, event ordering, persistence, and cleanup findings.
 | Storage | Default Ryzen capture retained 132,608 synchronized frames in an earlier native smoke test. Public fixtures cover actual file write failure, SQLite FULL, interrupted recovery, and exact preserved PCM. Hardware power-loss durability remains untested. |
 | Resource return | No recognition worker remained after settlement. A three-second development-build idle sample measured about 282 MiB PSS across the app and its children and 0.65% of one CPU core. GPU VRAM samples include other running applications and are not attributable model budgets. |
 
-Private evidence remains outside Git under the workstation's Dipper verification
+Private evidence remains outside Git under the workstation's Feder verification
 store. No microphone audio, existing draft, or clipboard content is published.
 The synthetic insertion was undone, all original clipboard MIME formats and bytes
 were restored, and only owned verification resources were used. Existing
-applications and services were preserved. A first-run check recreated Dipper's
+applications and services were preserved. A first-run check recreated Feder's
 own hidden development desktop entry before GTK initialization and registered
 its portal identity successfully.
 
@@ -272,7 +272,7 @@ the smaller native context menu remains available as fallback.
 Native KDE/Wayland evidence: real StatusNotifier Activate calls opened/toggled
 and reopened the panel. Placement from top-tray hint 500,60 produced 200,72; a bottom
 hint 4400,1400 placed it above the tray on the second output. Escape, outside focus
-loss, Open Dipper and explicit Copy passed. Copy was scoped to the quick window
+loss, Open Feder and explicit Copy passed. Copy was scoped to the quick window
 and restored all original clipboard MIME bytes after the check. Right-menu
 DBusMenu labels/state and the now nonempty real tray tooltip were inspected.
 A physical pointer click on the tray icon was not separately exercised.
@@ -315,7 +315,7 @@ per-node scan in a smaller rendered tree. These are local observations, not
 latency percentiles or a resource budget. The old diagnostic still saturated
 its 650-node bound in the actual conversation used for the repaired journey.
 
-With Dipper's window hidden in the tray, a configured F2 Hold captured synthetic
+With Feder's window hidden in the tray, a configured F2 Hold captured synthetic
 German audio through an owned PipeWire input, completed Whisper large-v3 on
 RX 7700S/Vulkan, and dispatched Paste. The actual T3 composer matched the raw
 transcript exactly and retained Freitag. Release to terminal outcome was
@@ -336,7 +336,7 @@ were preserved. Actual spoken corpus quality remains separate.
 
 ## Saved Hold restoration verification, 2026-10-14
 
-The #18 repair supersedes the restart limitation above. A fresh Dipper process
+The #18 repair supersedes the restart limitation above. A fresh Feder process
 started directly in the tray with its saved F2 assignment, without Configure Hold
 or a permission dialog. Actual press/release captured synthetic audio and
 completed native T3 Paste with exact transcript acknowledgement. Release to
@@ -365,14 +365,14 @@ The example defaults to `large_v3` for compatibility. Turbo is explicit:
 
 ```sh
 source scripts/dev-env.sh
-export DIPPER_MODEL_PATH=/absolute/path/to/ggml-large-v3-turbo.bin
-export DIPPER_MODEL_PROFILE=large_v3_turbo
-cargo build -p dipper-worker --example native_job --bin dipper-worker --locked
-cargo run -p dipper-worker --example native_job --locked -- /absolute/path/to/private-fixture
+export FEDER_MODEL_PATH=/absolute/path/to/ggml-large-v3-turbo.bin
+export FEDER_MODEL_PROFILE=large_v3_turbo
+cargo build -p feder-worker --example native_job --bin feder-worker --locked
+cargo run -p feder-worker --example native_job --locked -- /absolute/path/to/private-fixture
 ```
 
 Use `large_v3` with its matching full float16 file for a baseline replay.
-`DIPPER_MODEL_PROFILE` applies to this example only. The desktop app reads its
+`FEDER_MODEL_PROFILE` applies to this example only. The desktop app reads its
 saved Settings profile. Existing attempts and their configuration remain intact.
 
 ## Turbo activation and shared control repair, 2026-10-14
@@ -458,7 +458,7 @@ MIME, which cannot be blindly replayed over a nonempty test clipboard. Original
 text bytes were restored after omitting that control hint; its control metadata
 was not reproduced. The rerun used a fresh stable clipboard baseline and passed.
 This is a verification-harness limitation, not a new product clipboard policy.
-Private evidence stays under `~/.local/state/dipper/verification/cross-app-20261014`.
+Private evidence stays under `~/.local/state/feder/verification/cross-app-20261014`.
 The folder date is the start of the work, which continued past midnight.
 
 The following observations describe the superseded Accessibility guard. Kyle
@@ -476,7 +476,7 @@ Further native inspection exposed the renderer tree after root/frame
 GetAttributes and frame GetRelationSet queries, without a client restart or
 global settings changes. The complete tree had 1,830 nodes, one frame and one
 focused editable ENTRY with the required field states. The frame still lacked
-ACTIVE, even after a focus departure and return. The then-current Dipper guard
+ACTIVE, even after a focus departure and return. The then-current Feder guard
 therefore rejected this client. Automatic Discord dictation/Paste was still
 unverified at this point. See the [investigation](vesktop-insertion-research.md) for the source
 explanation and a proposed field-aware compatibility path. No blind fallback
@@ -497,7 +497,7 @@ to base `a9a9eb1`. Core Insertion and desktop dependency directions are unchange
 The unused Accessibility implementation was removed, including its superseded
 qualification tests; no dormant strict mode remains.
 
-Native verification used the real Vesktop 1.6.7 composer, a private Dipper store,
+Native verification used the real Vesktop 1.6.7 composer, a private Feder store,
 an owned PipeWire source, synthetic speech and the normal restored F2 Hold binding.
 A complete Hold/capture/Whisper large-v3-turbo/Vulkan/Paste journey inserted exactly
 that attempt's raw transcript. Accessibility was used only by the verification
@@ -512,7 +512,7 @@ unchanged. Both workers exited after their jobs. The owned private app and virtu
 input were removed after settlement; Vesktop, T3 and system services remained
 running. The normal app was then started with its original settings unchanged.
 Private evidence and screenshots remain under
-`~/.local/state/dipper/verification/window-guard-20261015`.
+`~/.local/state/feder/verification/window-guard-20261015`.
 
 Passed: `cargo test --locked --workspace` (76 tests; three child entrypoints
 ignored in parent suites and exercised by their owning tests), workspace Clippy
@@ -531,7 +531,7 @@ installable delivery remain separate work.
 
 ## Compact window header verification, 2026-10-15
 
-The standalone titlebar and duplicate Dipper label were removed. Native rendered
+The standalone titlebar and duplicate Feder label were removed. Native rendered
 views at 680 by 540 and 420 by 540 were inspected with actual existing Journal
 text. The narrow view retains all window controls and wraps status to its own
 row. Actual title dragging, maximize/restore, minimize, close to tray and tray
@@ -547,8 +547,8 @@ recognition and insertion code were not changed in this UI slice.
 ## Installed local release verification, 2026-10-15
 
 The optimized Fedora 43 x86_64 release at source `4f9f312227f9` is installed under
-`~/.local/opt/dipper/releases/0.1.0-local.4f9f312227f9-fedora43-x86_64`.
-`~/.local/bin/dipper` and the visible Dipper desktop entry use the stable current
+`~/.local/opt/feder/releases/0.1.0-local.4f9f312227f9-fedora43-x86_64`.
+`~/.local/bin/feder` and the visible Feder desktop entry use the stable current
 link. This is a user-local versioned bundle, not an RPM/AppImage or public release.
 The approximately 26 MiB archive contains the app, sibling helpers and pinned
 Whisper/Vulkan libraries, with source/runtime provenance and SHA-256 manifest.
@@ -591,7 +591,7 @@ renderer processes and is not a total-memory measurement or resource budget.
 No fresh installed hard-crash or storage-full Journal exercise was run: prior
 core failure tests remain that evidence. Broader target coverage, clean-machine
 prerequisites and public update/signature acceptance are still separate work.
-Private evidence stays in `~/.local/state/dipper/verification/installed-20261015`.
+Private evidence stays in `~/.local/state/feder/verification/installed-20261015`.
 The normal installed final app is running; settings, models and existing Journal
 remain in their established private locations.
 

@@ -1,7 +1,7 @@
 [workspace]
-members = ["crates/dipper-core", "crates/dipper-desktop", "crates/dipper-worker", "apps/desktop"]
+members = ["crates/feder-core", "crates/feder-desktop", "crates/feder-worker", "apps/desktop"]
 resolver = "2"
-default-members = ["crates/dipper-core"]
+default-members = ["crates/feder-core"]
 
 [workspace.package]
 version = "0.0.1-alpha.1"
@@ -19,7 +19,7 @@ uuid = { version = "1", features = ["v4", "serde"] }
 
 # Native libraries are optimized already. Keep worker hashing/resampling usable
 # in development too, without optimizing the whole desktop dependency graph.
-[profile.dev.package.dipper-worker]
+[profile.dev.package.feder-worker]
 opt-level = 3
 [profile.dev.package.sha2]
 opt-level = 3

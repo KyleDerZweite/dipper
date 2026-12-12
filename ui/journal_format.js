@@ -709,6 +709,6 @@
     module.exports = api;
   }
   if (root && typeof root === "object") {
-    root.DipperFormat = api;
+    root.FederFormat = api;
   }
 })(typeof window !== "undefined" ? window : globalThis);

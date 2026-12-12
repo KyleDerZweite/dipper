@@ -399,7 +399,7 @@ wheels = [
 ]
 
 [[package]]
-name = "dipper-benchmark"
+name = "feder-benchmark"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

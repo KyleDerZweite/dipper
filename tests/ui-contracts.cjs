@@ -102,7 +102,7 @@ test("window.js, icons.svg, logo.png, and quick.html host contracts remain intac
   assert.equal(fs.existsSync(path.join(UI_DIR, "logo.png")), true, "ui/logo.png must exist");
 });
 
-test("DipperTranscript toggles Recovered badge for non-complete audio with transcript", () => {
+test("FederTranscript toggles Recovered badge for non-complete audio with transcript", () => {
   const elements = [];
   const document = {
     createElement: () => {
@@ -122,7 +122,7 @@ test("DipperTranscript toggles Recovered badge for non-complete audio with trans
   };
   const window = {};
   vm.runInNewContext(fs.readFileSync(path.join(UI_DIR, "transcript.js"), "utf8"), { window, document });
-  const view = window.DipperTranscript.mount({ append() {} }, async () => {}, () => {});
+  const view = window.FederTranscript.mount({ append() {} }, async () => {}, () => {});
   const badge = elements.find((el) => el.textContent === "Recovered");
   assert.ok(badge, "Recovered pill element should exist");
   assert.equal(badge.hidden, true);

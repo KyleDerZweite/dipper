@@ -17,7 +17,7 @@ from this permission, as recorded in [development preparation](preparation.md).
 ## Corpus preparation
 
 Kyle records natural German speech with English technical terms on the target
-workstation. Use the prepared private location `~/.local/share/dipper/pilot/`, or an existing
+workstation. Use the prepared private location `~/.local/share/feder/pilot/`, or an existing
 private location outside the checkout if Kyle prefers. The prepared location
 contains private recording and evidence references. The original template alone
 was not completion evidence; the current experiment has partial S01/S02 coverage. Record

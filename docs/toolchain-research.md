@@ -1,14 +1,14 @@
-# React Native and Rust for Dipper
+# React Native and Rust for Feder
 
 Research date: 2026-10-13. This report compares candidates for the independent
-Dipper app. The owner subsequently accepted the Rust-core/Tauri-desktop recommendation in
-[ADR-0002](adr/0002-rust-core-tauri-desktop.md). Mobile UI remains deferred.
+Feder app. The owner subsequently accepted the Rust-core/Tauri-desktop recommendation in
+[Decisions](decisions.md). Mobile UI remains deferred.
 
-Rust with Tauri 2 is the stronger candidate for Dipper's immediate Linux desktop
+Rust with Tauri 2 is the stronger candidate for Feder's immediate Linux desktop
 work. React Native with Expo has the clearer documented route to later mobile
 JavaScript updates. Neither candidate satisfies both delivery goals without
 further choices. This recommendation concerns platform support and maintenance;
-there is no representative Dipper benchmark that establishes a resource or speed
+there is no representative Feder benchmark that establishes a resource or speed
 winner.
 
 ## Decision context
@@ -17,7 +17,7 @@ The [product direction](product.md), [pilot contract](pilot.md), and
 [app design proposal](app-design.md) establish Fedora KDE on Wayland first,
 background/tray operation, global hold-to-record, capture, recognition, and T3
 insertion. Mobile comes much later. The own-app decision is accepted in
-[ADR-0001](adr/0001-own-dipper-app.md); the proposed module boundaries still need
+[Decisions](decisions.md); the proposed module boundaries still need
 an implementation contract.
 
 The owner's subsequent direction on 2026-10-13 sets Whisper large-v3 as the
@@ -113,7 +113,7 @@ lifetime. Choosing Rust instead of JavaScript for controls does not alone improv
 the raw transcript. Capture readiness, cancellation, scheduling, persistence,
 and insertion can still change end-to-end latency and correctness.
 
-No controlled equivalent Dipper apps were found or measured here. Do not assign
+No controlled equivalent Feder apps were found or measured here. Do not assign
 RAM numbers or general speed ratios. Compare release builds using identical
 audio, runtime, weights, and retention settings. Measure idle/background
 resources, recording readiness, cold/warm model startup, release-to-insertion
@@ -156,7 +156,7 @@ updates or the embedded bundle and
 [end-to-end signing](https://docs.expo.dev/eas-update/code-signing/), currently
 available through its Production or Enterprise plans. Its
 [error recovery](https://docs.expo.dev/eas-update/error-recovery/) is limited;
-rollback can be unsafe after incompatible persistent-state changes. Dipper's
+rollback can be unsafe after incompatible persistent-state changes. Feder's
 journal compatibility must cover both upgrade and rollback.
 
 Microsoft's hosted App Center CodePush service retired with the relevant App
@@ -188,7 +188,7 @@ Prioritize the Rust core with Tauri desktop candidate for the present Fedora
 workflow. Its documented Linux support is stronger than the RN Linux route
 examined here. Keep capture, recognition, journal, and insertion behind the
 proposed interfaces, without a speculative plugin system. This was the research
-recommendation; the subsequent owner decision is recorded in ADR-0002.
+recommendation; the subsequent owner decision is recorded in Decisions.
 
 React Native with Expo remains a serious mobile candidate because compatible
 JS/assets OTA is an explicit long-term requirement. Tauri mobile alone leaves
@@ -207,7 +207,7 @@ inside a Tauri desktop shell, with React Native/Expo for mobile.
 compatible components through React DOM. [Expo exports static web assets](https://docs.expo.dev/guides/publishing-websites/),
 and [Tauri hosts static frontend builds](https://v2.tauri.app/start/frontend/).
 This is an architectural inference from those capabilities, not a verified
-Dipper integration. It avoids relying on the Linux native RN renderer, but still
+Feder integration. It avoids relying on the Linux native RN renderer, but still
 requires distinct Tauri and mobile native adapters, UI compatibility work, and
 both update paths. Desktop resource behavior would be that of a Tauri WebView
 running the exported UI, not mobile RN native views. Evaluate actual reusable
