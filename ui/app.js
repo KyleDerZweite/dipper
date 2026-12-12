@@ -12,7 +12,7 @@
     "refresh",
     "recheck-setup",
   ];
-  const WAVE_BAR_COUNT = 24;
+  const WAVE_BAR_COUNT = 48;
 
   const pending = new Set();
   const audioRegistry = F.createAudioUrlRegistry();
@@ -181,7 +181,7 @@
   }
 
   function navigate() {
-    let view = location.hash.slice(1);
+    let [view, section] = location.hash.slice(1).split("/");
     if (!Object.hasOwn(titles, view)) {
       view = "dictation";
       history.replaceState(null, "", "#dictation");
@@ -196,6 +196,19 @@
     $("view-title").textContent = titles[view];
     document.title = `${titles[view]} · Dipper`;
     document.querySelector(".view-scroll").scrollTop = 0;
+    if (view === "settings" && section) {
+      const targets = {
+        input: $("input"),
+        profile: document.querySelector(".model-card.is-selected"),
+        model: $("model"),
+        runtime: $("runtime"),
+        shortcut: $("hold"),
+      };
+      if (Object.hasOwn(targets, section) && targets[section]) {
+        targets[section].scrollIntoView({ block: "center" });
+        targets[section].focus({ preventScroll: true });
+      }
+    }
     syncLiveVisuals();
   }
 
@@ -227,8 +240,6 @@
     $("retry-recovery").disabled = busy || pending.has("retry-recovery");
     $("cancel").disabled = !busy || pending.has("cancel");
     $("cancel").hidden = !busy;
-    $("hero-cancel").disabled = !busy || pending.has("cancel");
-    $("hero-cancel").hidden = !busy;
 
     const rowsById = new Map(allRecordings.map((row) => [row.id, row]));
     for (const button of document.querySelectorAll("[data-recover-btn]")) {
@@ -253,7 +264,7 @@
           ? $("hold")
           : null;
     if (!field) return;
-    if (location.hash !== "#settings") {
+    if ($("view-settings").hidden) {
       location.hash = "#settings";
       navigate();
     }
@@ -288,14 +299,20 @@
   }
 
   function updatePrompt() {
-    $("binding").textContent = binding || "Unassigned";
-    $("hold-instruction").textContent = latestSnapshot.recording
-      ? "Release to transcribe"
-      : latestSnapshot.busy
-        ? "Processing dictation"
-        : binding
-          ? "Hold to dictate"
-          : "Configure your Hold key";
+    const prompt = $("hold-instruction");
+    if (latestSnapshot.recording) {
+      prompt.textContent = "Release to transcribe";
+    } else if (latestSnapshot.busy) {
+      prompt.textContent = "Processing dictation";
+    } else if (binding) {
+      const key = document.createElement("kbd");
+      key.className = "keycap";
+      key.textContent = binding;
+      key.title = binding;
+      prompt.replaceChildren("Hold ", key, " to dictate");
+    } else {
+      prompt.textContent = "Configure your Hold key";
+    }
   }
 
   function applySnapshot(snapshot) {
@@ -328,18 +345,6 @@
     hero.classList.toggle("is-recording", Boolean(snapshot.recording));
     hero.classList.toggle("is-processing", Boolean(busy && !snapshot.recording));
     hero.classList.toggle("is-error", Boolean(snapshot.error && !busy));
-
-    const heroPill = $("hero-state-pill");
-    heroPill.className = `state-badge ${
-      snapshot.recording
-        ? "tone-recording"
-        : busy
-          ? "tone-warning"
-          : snapshot.error
-            ? "tone-danger"
-            : "tone-success"
-    }`;
-    $("hero-phase-text").textContent = snapshot.phase;
 
     syncLiveVisuals();
 
@@ -474,7 +479,7 @@
 
     const stripNodes = summary.items.map((item) => {
       const link = document.createElement("a");
-      link.href = "#settings";
+      link.href = "#settings/" + item.id;
       link.className = `setup-strip-item tone-${item.status}`;
       link.title = item.detail;
 
@@ -1246,7 +1251,6 @@
   );
 
   $("cancel").addEventListener("click", () => action("cancel", () => call("cancel_dictation")));
-  $("hero-cancel").addEventListener("click", () => action("cancel", () => call("cancel_dictation")));
 
   $("refresh").addEventListener("click", () =>
     action("refresh", () => refreshInputs(), "Input devices refreshed.")

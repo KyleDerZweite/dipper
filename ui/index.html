@@ -68,38 +68,22 @@
         <section id="view-dictation" class="view dictation-view" aria-label="Dictation">
           <section id="dictation-hero" class="hero-card" aria-label="Live dictation status">
             <div class="hero-top">
-              <div class="hero-heading">
-                <span id="hero-state-pill" class="state-badge tone-muted">
-                  <span id="hero-dot" class="state-dot" aria-hidden="true"></span>
-                  <span id="hero-phase-text">Starting</span>
-                </span>
-                <p id="hold-instruction" class="prompt-title">Configure your Hold key</p>
-              </div>
-              <div class="hero-indicators">
-                <span id="elapsed-timer" class="elapsed-timer" aria-label="Recording duration">00:00</span>
-                <kbd id="binding" class="keycap" title="Effective Hold shortcut">Unassigned</kbd>
-              </div>
+              <p id="hold-instruction" class="prompt-title">Configure your Hold key</p>
+              <span id="elapsed-timer" class="elapsed-timer" aria-label="Recording duration">00:00</span>
             </div>
 
             <div id="dictation-waveform" class="waveform" aria-hidden="true"></div>
 
-            <div class="hero-footer">
-              <div class="hero-chips">
-                <a href="#settings" class="meta-chip" aria-label="Microphone settings">
-                  <svg class="icon icon-sm" aria-hidden="true"><use href="icons.svg#icon-mic"/></svg>
-                  <span id="input-summary">Loading input devices…</span>
-                </a>
-                <a href="#settings" class="meta-chip" aria-label="Recognition model settings">
-                  <svg class="icon icon-sm" aria-hidden="true"><use href="icons.svg#icon-cpu"/></svg>
-                  <span id="recognition-summary">Loading recognition settings…</span>
-                </a>
-              </div>
-              <button id="hero-cancel" type="button" class="danger-button hero-cancel" hidden>
-                <svg class="icon icon-sm" aria-hidden="true"><use href="icons.svg#icon-stop"/></svg>
-                <span>Cancel</span>
-              </button>
+            <div class="hero-chips">
+              <a href="#settings/input" class="meta-chip" aria-label="Microphone settings">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="icons.svg#icon-mic"/></svg>
+                <span id="input-summary">Loading input devices…</span>
+              </a>
+              <a href="#settings/profile" class="meta-chip" aria-label="Recognition model settings">
+                <svg class="icon icon-sm" aria-hidden="true"><use href="icons.svg#icon-cpu"/></svg>
+                <span id="recognition-summary">Loading recognition settings…</span>
+              </a>
             </div>
-            <p class="hold-note">Focus a target application field and hold only your configured key during dictation.</p>
           </section>
 
           <section id="dictation-recovery" class="recovery-callout" aria-live="polite" hidden>
@@ -117,9 +101,9 @@
 
           <section id="last-transcript" class="card last-transcript" aria-label="Latest transcript"></section>
 
-          <section id="setup-strip" class="card setup-strip" aria-label="Setup readiness">
+          <section id="setup-strip" class="setup-strip" aria-label="Setup readiness">
             <div class="setup-strip-header">
-              <span class="setup-strip-title">Setup readiness</span>
+              <span class="setup-strip-title">Setup</span>
               <a href="#settings" class="text-link compact-link">
                 <span>Configure</span>
                 <svg class="icon icon-sm" aria-hidden="true"><use href="icons.svg#icon-arrow"/></svg>
