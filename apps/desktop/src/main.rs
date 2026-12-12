@@ -1,19 +1,26 @@
+mod overlay;
 mod paths;
 mod quick_panel;
 use anyhow::Result;
 use async_trait::async_trait;
 use dipper_core::{
-    capture::Capture,
+    audio,
+    capture::{Capture, CaptureDiagnostics, InputDevice},
     dictation::{Dictation, DictationSnapshot},
+    dictionary::{self, Rule},
     journal::Journal,
+    protocol::{self, RecognitionModel},
     settings::Settings,
     target::{DeliveryStatus, DispatchStage, Insertion, InsertionOutcome, TargetPermit},
 };
 use dipper_desktop::{DesktopAdapter, DesktopEvent};
 use serde::Serialize;
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, AtomicU64, Ordering},
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU64, Ordering},
+    },
 };
 use tauri::{
     Emitter, Manager, State,
@@ -65,6 +72,27 @@ fn desktop(state: &AppState) -> Result<&Arc<DesktopAdapter>, String> {
 #[tauri::command]
 fn get_snapshot(state: State<'_, AppState>) -> DictationSnapshot {
     state.dictation.snapshot()
+}
+#[tauri::command]
+fn dictionary_suggestions() -> Vec<Rule> {
+    dictionary::suggestions()
+}
+#[tauri::command]
+fn preview_dictionary(rules: Vec<Rule>, text: String) -> Result<String, String> {
+    dictionary::apply(&rules, &text)
+        .map(|output| output.unwrap_or(text))
+        .map_err(|e| e.to_string())
+}
+#[tauri::command]
+fn get_dictionary(state: State<'_, AppState>) -> Result<Vec<Rule>, String> {
+    state.dictation.dictionary().map_err(|e| e.to_string())
+}
+#[tauri::command]
+fn save_dictionary(state: State<'_, AppState>, rules: Vec<Rule>) -> Result<(), String> {
+    state
+        .dictation
+        .save_dictionary(&rules)
+        .map_err(|e| e.to_string())
 }
 #[tauri::command]
 fn get_settings(state: State<'_, AppState>) -> Settings {
@@ -119,12 +147,88 @@ fn cancel_dictation(state: State<'_, AppState>) {
     state.dictation.cancel();
 }
 #[derive(Serialize)]
+struct AttemptSummary {
+    id: uuid::Uuid,
+    state: String,
+    raw_text: Option<String>,
+    processed_text: Option<String>,
+    error: Option<String>,
+    model_profile: Option<String>,
+    inference_ms: Option<u64>,
+    preparation_ms: Option<u64>,
+    retry_from_journal: bool,
+}
+#[derive(Serialize)]
 struct JournalRow {
     id: uuid::Uuid,
     started_at: String,
+    ended_at: Option<String>,
     state: String,
+    audio_state: String,
+    recognition_state: Option<String>,
+    insertion_state: Option<String>,
+    duration_ms: u64,
+    accepted_frames: u64,
+    available_frames: u64,
+    synced_frames: u64,
+    availability: String,
+    input_device: Option<InputDevice>,
+    model_profile: Option<String>,
+    inference_ms: Option<u64>,
+    preparation_ms: Option<u64>,
+    release_to_result_ms: Option<u64>,
+    capture_diagnostics: Option<CaptureDiagnostics>,
+    failure_category: Option<String>,
+    failure_hint: Option<String>,
+    can_recover: bool,
+    has_audio: bool,
     raw_text: Option<String>,
+    processed_text: Option<String>,
     detail: String,
+    attempts: Vec<AttemptSummary>,
+}
+#[derive(Serialize)]
+struct AudioPreview {
+    wav_base64: String,
+    sample_rate: u32,
+    duration_ms: u64,
+    recovered: bool,
+    truncated: bool,
+}
+#[derive(Serialize)]
+struct SetupStatus {
+    model_exists: bool,
+    model_size_bytes: Option<u64>,
+    model_issue: Option<String>,
+    runtime_exists: bool,
+    desktop_ready: bool,
+    desktop_error: Option<String>,
+    effective_binding: Option<String>,
+    recovery_unpersisted: bool,
+    ready: bool,
+    issue: Option<String>,
+}
+fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as usize;
+        let b1 = *chunk.get(1).unwrap_or(&0) as usize;
+        let b2 = *chunk.get(2).unwrap_or(&0) as usize;
+        out.push(TABLE[b0 >> 2] as char);
+        out.push(TABLE[((b0 & 0x03) << 4) | (b1 >> 4)] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((b1 & 0x0f) << 2) | (b2 >> 6)] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[b2 & 0x3f] as char
+        } else {
+            '='
+        });
+    }
+    out
 }
 #[tauri::command]
 async fn recent_recordings(state: State<'_, AppState>) -> Result<Vec<JournalRow>, String> {
@@ -136,13 +240,24 @@ async fn recent_recordings(state: State<'_, AppState>) -> Result<Vec<JournalRow>
     Ok(recordings
         .into_iter()
         .map(|recording| {
-            let text = recording
-                .attempts
-                .iter()
-                .rev()
-                .find_map(|attempt| attempt.raw_text.clone());
+            let text_attempt = recording.attempts.iter().rev().find(|attempt| {
+                attempt
+                    .raw_text
+                    .as_deref()
+                    .is_some_and(|s| !s.trim().is_empty())
+            });
+            let text = text_attempt.and_then(|attempt| attempt.raw_text.clone());
             let last_attempt = recording.attempts.last();
-            let last_insertion = recording.insertions.last();
+            // Insertion, model and timings describe the attempt whose text is
+            // shown, so a Journal-only retry never inherits an older paste.
+            let shown_attempt = text_attempt.or(last_attempt);
+            let last_insertion = shown_attempt.and_then(|attempt| {
+                recording
+                    .insertions
+                    .iter()
+                    .rev()
+                    .find(|insertion| insertion.attempt_id == attempt.id)
+            });
             let mut outcomes = vec![format!("Audio {}", recording.state)];
             if let Some(attempt) = last_attempt {
                 outcomes.push(format!("Recognition {}", attempt.state.replace('_', " ")));
@@ -158,6 +273,8 @@ async fn recent_recordings(state: State<'_, AppState>) -> Result<Vec<JournalRow>
                         attempt
                             .details
                             .get("error")
+                            .filter(|value| !value.is_null())
+                            .or_else(|| attempt.details.get("dictionary_error"))
                             .and_then(serde_json::Value::as_str)
                             .map(str::to_owned)
                     })
@@ -188,12 +305,113 @@ async fn recent_recordings(state: State<'_, AppState>) -> Result<Vec<JournalRow>
                         recording.available_frames, recording.synced_frames, recording.availability
                     )
                 });
+            let duration_ms = recording
+                .capture_diagnostics
+                .as_ref()
+                .map(|d| d.duration_ms)
+                .filter(|&ms| ms > 0)
+                .unwrap_or_else(|| {
+                    recording.available_frames.saturating_mul(1000) / audio::SAMPLE_RATE as u64
+                });
+            let failure_category = recording
+                .capture_diagnostics
+                .as_ref()
+                .and_then(|d| d.failure_category.clone());
+            let failure_hint = recording
+                .capture_diagnostics
+                .as_ref()
+                .and_then(|d| d.failure_hint.clone());
+            let model_profile = shown_attempt.and_then(|attempt| {
+                attempt
+                    .configuration
+                    .get("model_profile")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned)
+            });
+            let inference_ms = shown_attempt.and_then(|attempt| {
+                attempt
+                    .details
+                    .get("timings")
+                    .and_then(|t| t.get("inference_ms"))
+                    .and_then(serde_json::Value::as_u64)
+            });
+            let preparation_ms = shown_attempt.and_then(|attempt| {
+                attempt
+                    .details
+                    .get("timings")
+                    .and_then(|t| t.get("preparation_ms"))
+                    .and_then(serde_json::Value::as_u64)
+            });
+            let release_to_result_ms = shown_attempt.and_then(|attempt| {
+                attempt
+                    .details
+                    .get("release_to_result_ms")
+                    .and_then(serde_json::Value::as_u64)
+            });
+            let attempts = recording
+                .attempts
+                .iter()
+                .rev()
+                .map(|attempt| AttemptSummary {
+                    id: attempt.id,
+                    state: attempt.state.clone(),
+                    raw_text: attempt.raw_text.clone(),
+                    processed_text: attempt.processed_text().map(str::to_owned),
+                    error: attempt
+                        .details
+                        .get("error")
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::to_owned)
+                        .or_else(|| attempt.diagnostic_error.clone()),
+                    model_profile: attempt
+                        .configuration
+                        .get("model_profile")
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::to_owned),
+                    inference_ms: attempt
+                        .details
+                        .get("timings")
+                        .and_then(|t| t.get("inference_ms"))
+                        .and_then(serde_json::Value::as_u64),
+                    preparation_ms: attempt
+                        .details
+                        .get("timings")
+                        .and_then(|t| t.get("preparation_ms"))
+                        .and_then(serde_json::Value::as_u64),
+                    retry_from_journal: attempt
+                        .configuration
+                        .get("retry_from_journal")
+                        .and_then(serde_json::Value::as_bool)
+                        .unwrap_or(false),
+                })
+                .collect();
             JournalRow {
                 id: recording.recording_id,
                 started_at: recording.started_at,
+                ended_at: recording.ended_at,
                 state: outcomes.join(" · "),
+                audio_state: recording.state,
+                recognition_state: last_attempt.map(|attempt| attempt.state.clone()),
+                insertion_state: last_insertion.map(|insertion| insertion.state.clone()),
+                duration_ms,
+                accepted_frames: recording.accepted_frames,
+                available_frames: recording.available_frames,
+                synced_frames: recording.synced_frames,
+                availability: recording.availability,
+                input_device: recording.input_device,
+                model_profile,
+                inference_ms,
+                preparation_ms,
+                release_to_result_ms,
+                capture_diagnostics: recording.capture_diagnostics,
+                failure_category,
+                failure_hint,
+                can_recover: recording.recoverable,
+                has_audio: recording.audio.is_some() && recording.available_frames > 0,
                 raw_text: text,
+                processed_text: text_attempt.and_then(|a| a.processed_text().map(str::to_owned)),
                 detail,
+                attempts,
             }
         })
         .collect())
@@ -213,6 +431,147 @@ async fn retry_recovery(state: State<'_, AppState>) -> Result<(), String> {
     Ok(())
 }
 #[tauri::command]
+async fn retry_recognition(
+    state: State<'_, AppState>,
+    recording_id: String,
+) -> Result<String, String> {
+    let id = uuid::Uuid::parse_str(&recording_id).map_err(|e| e.to_string())?;
+    state
+        .dictation
+        .retry_recognition(id)
+        .await
+        .map_err(|e| format!("{e:#}"))
+}
+#[tauri::command]
+async fn get_recording_audio(
+    state: State<'_, AppState>,
+    recording_id: String,
+) -> Result<AudioPreview, String> {
+    const MAX_WAV_BYTES: usize = 24 * 1024 * 1024;
+    let id = uuid::Uuid::parse_str(&recording_id).map_err(|e| e.to_string())?;
+    let journal = state.dictation.journal();
+    tauri::async_runtime::spawn_blocking(move || -> anyhow::Result<AudioPreview> {
+        let artifact = journal.open_audio(id)?;
+        let max_samples_48k = ((MAX_WAV_BYTES - 44) / 2) * 3;
+        let truncated = artifact.frames > max_samples_48k as u64;
+        let samples = if artifact.recovered {
+            audio::read_recovered_prefix_f32(&artifact, max_samples_48k as u64)?
+        } else {
+            audio::read_f32_prefix(&artifact, max_samples_48k as u64)?
+        };
+        let duration_ms = (samples.len() as u64).saturating_mul(1000) / audio::SAMPLE_RATE as u64;
+        let wav = audio::to_16k_mono_pcm16_wav(&samples, MAX_WAV_BYTES)?;
+        Ok(AudioPreview {
+            wav_base64: encode_base64(&wav),
+            sample_rate: 16_000,
+            duration_ms,
+            recovered: artifact.recovered,
+            truncated,
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| format!("{e:#}"))
+}
+#[tauri::command]
+async fn check_setup_paths(
+    state: State<'_, AppState>,
+    model_profile: Option<RecognitionModel>,
+    model_path: Option<String>,
+    native_lib_dir: Option<String>,
+) -> Result<SetupStatus, String> {
+    let mut settings = state.dictation.settings();
+    if let Some(profile) = model_profile {
+        settings.model_profile = profile;
+    }
+    if let Some(path) = model_path {
+        settings.model_path = PathBuf::from(path.trim());
+    }
+    if let Some(dir) = native_lib_dir {
+        settings.native_lib_dir = PathBuf::from(dir.trim());
+    }
+    let effective_binding = match &state.desktop {
+        Some(desktop) => desktop.effective_binding().await,
+        None => None,
+    };
+    let desktop_ready = state.desktop.is_some();
+    let desktop_error = state.desktop_error.clone();
+    let recovery_unpersisted = state.dictation.journal().recovery_report().unpersisted;
+    let (model_exists, model_size_bytes, model_issue, runtime_exists, validation) =
+        tauri::async_runtime::spawn_blocking(move || {
+            if let Err(err) = settings.validate() {
+                return (false, None, None, false, Err(err));
+            }
+            let model_meta = std::fs::metadata(&settings.model_path).ok();
+            let model_exists = model_meta.as_ref().is_some_and(|m| m.is_file());
+            let model_size_bytes = model_meta.filter(|m| m.is_file()).map(|m| m.len());
+            let model_issue = model_exists
+                .then(|| model_header_issue(&settings.model_path, settings.model_profile))
+                .flatten();
+            let runtime_exists = settings.native_lib_dir.join("libwhisper.so").is_file();
+            let validation = settings.ready_for_recognition();
+            (
+                model_exists,
+                model_size_bytes,
+                model_issue,
+                runtime_exists,
+                validation,
+            )
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+    let issue = match validation {
+        Err(err) => Some(err.to_string()),
+        Ok(()) if model_issue.is_some() => model_issue.clone(),
+        Ok(()) if recovery_unpersisted => {
+            Some("Journal recovery is unpersisted. Retry recovery first.".into())
+        }
+        Ok(()) if !desktop_ready => desktop_error.clone(),
+        Ok(()) if effective_binding.is_none() => {
+            Some("Configure a global Hold key in Settings.".into())
+        }
+        Ok(()) => None,
+    };
+    let ready = model_exists
+        && runtime_exists
+        && desktop_ready
+        && effective_binding.is_some()
+        && !recovery_unpersisted
+        && issue.is_none();
+    Ok(SetupStatus {
+        model_exists,
+        model_size_bytes,
+        model_issue,
+        runtime_exists,
+        desktop_ready,
+        desktop_error,
+        effective_binding,
+        recovery_unpersisted,
+        ready,
+        issue,
+    })
+}
+/// Explain why the configured file cannot serve the selected profile, if it cannot.
+fn model_header_issue(path: &std::path::Path, profile: RecognitionModel) -> Option<String> {
+    match protocol::ggml_model_ftype(path) {
+        Ok(Some(ftype)) if ftype == profile.expected_ftype() => None,
+        Ok(Some(ftype)) => {
+            let found = match ftype {
+                1 => "F16",
+                7 => "Q8_0",
+                8 => "Q5_0",
+                _ => "other",
+            };
+            Some(format!(
+                "The model file contains {found} weights, not {}. Select the matching profile or another file.",
+                profile.label()
+            ))
+        }
+        Ok(None) => Some("The model file is not a whisper.cpp ggml model.".into()),
+        Err(error) => Some(format!("Could not read the model file header: {error}")),
+    }
+}
+#[tauri::command]
 async fn copy_transcript(state: State<'_, AppState>, recording_id: String) -> Result<(), String> {
     let id = uuid::Uuid::parse_str(&recording_id).map_err(|e| e.to_string())?;
     let journal = state.dictation.journal();
@@ -225,7 +584,8 @@ async fn copy_transcript(state: State<'_, AppState>, recording_id: String) -> Re
         .attempts
         .iter()
         .rev()
-        .find_map(|attempt| attempt.raw_text.clone())
+        .find_map(|attempt| attempt.output_text())
+        .map(str::to_owned)
         .ok_or("No transcript retained")?;
     desktop(&state)?
         .copy_explicit(&text)
@@ -355,7 +715,7 @@ fn toggle_quick(app: &tauri::AppHandle, x: f64, y: f64) {
                 "quick",
                 tauri::WebviewUrl::App("quick.html".into()),
             )
-            .title("Dipper Quick Panel")
+            .title("Feder Quick Panel")
             .inner_size(320.0, 360.0)
             .decorations(false)
             .resizable(false)
@@ -367,7 +727,7 @@ fn toggle_quick(app: &tauri::AppHandle, x: f64, y: f64) {
             {
                 Ok(window) => window,
                 Err(error) => {
-                    eprintln!("Dipper quick panel: {error}");
+                    eprintln!("Feder quick panel: {error}");
                     return;
                 }
             };
@@ -423,7 +783,7 @@ fn toggle_quick(app: &tauri::AppHandle, x: f64, y: f64) {
                 return;
             }
             if let Err(error) = quick_panel::place(x, y, canceled).await {
-                eprintln!("Dipper quick placement: {error:#}");
+                eprintln!("Feder quick placement: {error:#}");
             }
             drop(gate);
             let _ = state.dictation.with_idle(|| {
@@ -456,7 +816,7 @@ fn request_quit(app: &tauri::AppHandle) {
         if let Some(desktop) = &state.desktop
             && let Err(error) = desktop.stop().await
         {
-            eprintln!("Dipper desktop cleanup: {error:#}");
+            eprintln!("Feder desktop cleanup: {error:#}");
         }
         state.exit_ready.store(true, Ordering::SeqCst);
         app.exit(0);
@@ -465,7 +825,7 @@ fn request_quit(app: &tauri::AppHandle) {
 fn main() -> Result<()> {
     if std::env::args().any(|arg| arg == "--version") {
         println!(
-            "Dipper {} ({})",
+            "Feder {} ({})",
             env!("CARGO_PKG_VERSION"),
             env!("DIPPER_BUILD_REVISION")
         );
@@ -483,9 +843,9 @@ fn main() -> Result<()> {
     let settings = Settings::load(&paths.settings, &paths.data)?;
     let journal = Arc::new(Journal::open(&paths.data, &paths.state)?);
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_snapshot, get_settings, save_settings, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, retry_recovery, copy_transcript, open_main, hide_quick, quit_app])
+        .invoke_handler(tauri::generate_handler![dictionary_suggestions, preview_dictionary, get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
         .setup(move |app| {
-            let brand = app.default_window_icon().ok_or_else(|| anyhow::anyhow!("Embedded Dipper logo missing"))?.clone();
+            let brand = app.default_window_icon().ok_or_else(|| anyhow::anyhow!("Embedded Feder logo missing"))?.clone();
             let tray_logo = small_logo(&brand);
             let recovery = journal.recovery_report();
             let native = tauri::async_runtime::block_on(DesktopAdapter::new(paths.clipboard_helper));
@@ -498,18 +858,18 @@ fn main() -> Result<()> {
                 None => Arc::new(UnavailableInsertion(desktop_error.clone().unwrap_or_default())),
             };
             if let Some(native) = &native
-                && let Err(error) = tauri::async_runtime::block_on(native.restore_hold()) { eprintln!("Dipper shortcut restore: {error:#}"); }
+                && let Err(error) = tauri::async_runtime::block_on(native.restore_hold()) { eprintln!("Feder shortcut restore: {error:#}"); }
             let dictation = Dictation::new(journal, insertion, paths.worker, paths.settings, settings);
             if let Some(error) = &desktop_error { dictation.session_lost(error); }
             if recovery.unpersisted { dictation.session_lost("Journal recovery could not persist. Existing data was preserved; check available storage."); }
             app.manage(AppState {
                 _session_lock: session_lock, dictation: dictation.clone(), desktop: native.clone(), desktop_error, shutting_down: AtomicBool::new(false), exit_ready: AtomicBool::new(false), quick_generation: AtomicU64::new(0), quick_request: std::sync::Mutex::new(None), quick_placement_gate: tokio::sync::Mutex::new(()), quick_cancel: tokio_util::sync::CancellationToken::new(), quick_tasks: tokio_util::task::TaskTracker::new() });
-            let status = MenuItem::with_id(app, "status", "Dipper: Ready", false, None::<&str>)?;
-            let settings_item = MenuItem::with_id(app, "settings", "Open Dipper", true, None::<&str>)?;
+            let status = MenuItem::with_id(app, "status", "Feder: Ready", false, None::<&str>)?;
+            let settings_item = MenuItem::with_id(app, "settings", "Open Feder", true, None::<&str>)?;
             let cancel = MenuItem::with_id(app, "cancel", "Cancel dictation", false, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit Dipper", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit Feder", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&status, &settings_item, &cancel, &quit])?;
-            TrayIconBuilder::with_id("dipper").icon(tray_icon(&tray_logo, false, false, false)).tooltip("Dipper: Ready").menu(&menu)
+            TrayIconBuilder::with_id("dipper").icon(tray_icon(&tray_logo, false, false, false)).tooltip("Feder: Ready").menu(&menu)
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, position, .. } = event {
                         toggle_quick(tray.app_handle(), position.x, position.y);
@@ -529,19 +889,40 @@ fn main() -> Result<()> {
                 });
             }
             let mut snapshot = dictation.subscribe();
+            overlay::listen(dictation.subscribe(), dictation.subscribe_audio_level());
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 loop {
                     let value = snapshot.borrow().clone();
                     let _ = handle.emit("dictation-state", &value);
-                    let _ = status.set_text(format!("Dipper: {}", value.phase));
+                    let _ = status.set_text(format!("Feder: {}", value.phase));
                     let _ = cancel.set_enabled(value.busy);
                     let _ = settings_item.set_enabled(!value.busy);
                     if let Some(tray) = handle.tray_by_id("dipper") {
-                        let _ = tray.set_tooltip(Some(format!("Dipper: {}. {}", value.phase, value.detail)));
+                        let _ = tray.set_tooltip(Some(format!("Feder: {}. {}", value.phase, value.detail)));
                         let _ = tray.set_icon(Some(tray_icon(&tray_logo, value.recording, value.busy, value.error)));
                     }
                     if snapshot.changed().await.is_err() { break; }
+                }
+            });
+            let mut level = dictation.subscribe_audio_level();
+            let level_handle = app.handle().clone();
+            let level_engine = dictation.clone();
+            tauri::async_runtime::spawn(async move {
+                let mut last_emit = std::time::Instant::now()
+                    .checked_sub(std::time::Duration::from_secs(1))
+                    .unwrap_or_else(std::time::Instant::now);
+                loop {
+                    if level.changed().await.is_err() {
+                        break;
+                    }
+                    let value = *level.borrow();
+                    if level_engine.snapshot().recording
+                        && last_emit.elapsed() >= std::time::Duration::from_millis(45)
+                    {
+                        last_emit = std::time::Instant::now();
+                        let _ = level_handle.emit("dictation-level", value);
+                    }
                 }
             });
             if let Some(native) = native {
@@ -550,7 +931,7 @@ fn main() -> Result<()> {
                 tauri::async_runtime::spawn(async move {
                     loop {
                         match events.recv().await {
-                            Ok(DesktopEvent::HoldPressed) => { if let Err(error) = engine.begin() { eprintln!("Dipper admission: {error:#}"); } }
+                            Ok(DesktopEvent::HoldPressed) => { if let Err(error) = engine.begin() { eprintln!("Feder admission: {error:#}"); } }
                             Ok(DesktopEvent::HoldReleased) => engine.release(),
                             Ok(DesktopEvent::SessionLost(reason)) => engine.session_lost(&reason),
                             Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => engine.session_lost("Desktop event queue overflowed."),

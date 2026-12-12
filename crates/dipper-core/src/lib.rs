@@ -1,6 +1,7 @@
 pub mod audio;
 pub mod capture;
 pub mod dictation;
+pub mod dictionary;
 pub mod journal;
 pub mod protocol;
 pub mod recognition;

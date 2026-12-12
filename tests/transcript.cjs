@@ -9,11 +9,12 @@ test('Copy retains the displayed Journal identity during a newer preview update'
   let finish;
   const calls=[];
   const view=window.DipperTranscript.mount({append(){}},(name,args)=>{calls.push({name,args});return new Promise(resolve=>{finish=resolve})},()=>{});
-  const old={id:'old',raw_text:'First transcript',state:'Insertion suppressed'};
+  const old={id:'old',raw_text:'First transcript',processed_text:'Edited transcript',state:'Insertion suppressed'};
   view.update([old]);
+  assert.ok(elements.some(el=>el.textContent==='Edited transcript'));
   const button=elements.find(el=>el.textContent==='Copy');
   const operation=button.click();
-  view.update([{id:'new',raw_text:'New transcript',state:'Insertion delivered'}]);
+  view.update([{id:'new',raw_text:'New transcript',state:'Insertion confirmed'}]);
   assert.equal(calls[0].args.recordingId,'old');
   assert.equal(button.disabled,true);
   finish();await operation;

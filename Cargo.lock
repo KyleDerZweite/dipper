@@ -755,10 +755,12 @@ version = "0.0.1-alpha.1"
 dependencies = [
  "anyhow",
  "async-trait",
+ "cairo-rs",
  "dipper-core",
  "dipper-desktop",
  "fs2",
  "libc",
+ "rustix",
  "serde",
  "serde_json",
  "tauri",
@@ -767,6 +769,8 @@ dependencies = [
  "tokio-util",
  "tray-icon",
  "uuid",
+ "wayland-client",
+ "wayland-protocols-wlr",
  "zbus",
 ]
 
@@ -779,6 +783,7 @@ dependencies = [
  "cc",
  "fs2",
  "libc",
+ "regex",
  "rusqlite",
  "serde",
  "serde_json",

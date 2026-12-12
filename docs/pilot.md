@@ -4,7 +4,7 @@ Status: accepted pilot requirements; procedure and documentation review in progr
 target, corpus sizes, latency gate, light cleanup, baseline-first resource
 evaluation, and reduced-retention comparison on 2026-10-13. Quality rejection rules and pilot storage-full behavior are also accepted. The
 recording and measurement procedure is being reconciled in
-[issue #1](https://github.com/KyleDerZweite/dipper/issues/1). The owner subsequently accepted the experiment as a provisional basis for app
+[issue #1](https://github.com/KyleDerZweite/feder/issues/1). The owner subsequently accepted the experiment as a provisional basis for app
 design and useful implementation slices; see [development preparation](preparation.md).
 Production choices and slice contracts remain explicit decisions.
 
@@ -151,17 +151,17 @@ design work.
 
 ## Ownership and sequence
 
-[Issue #1](https://github.com/KyleDerZweite/dipper/issues/1) owns the completed
-acceptance contract. [Issue #2](https://github.com/KyleDerZweite/dipper/issues/2)
+[Issue #1](https://github.com/KyleDerZweite/feder/issues/1) owns the completed
+acceptance contract. [Issue #2](https://github.com/KyleDerZweite/feder/issues/2)
 owns corpus preparation and the reproducible procedure, which can proceed from
 the accepted scope while the remaining acceptance criteria are refined.
-[Issue #3](https://github.com/KyleDerZweite/dipper/issues/3) records the candidate
+[Issue #3](https://github.com/KyleDerZweite/feder/issues/3) records the candidate
 comparison, closed by Kyle on 2026-10-25 after the
 [Whistle trial](whistle-research.md). Whisper large-v3-turbo/Auto remains selected;
 further model comparisons are deferred. This owner decision does not establish
 the full pilot gates above. Corpus/reference gaps remain in #2, and
 Corrections/processing/retention remain in #14. Broader workflow/resource and
 final-pilot evaluation require an explicit resumption.
-[Issue #4](https://github.com/KyleDerZweite/dipper/issues/4) owns
+[Issue #4](https://github.com/KyleDerZweite/feder/issues/4) owns
 foundation selection and reviewed component contracts. Issue #4 is no longer blocked by completion of the full comparison in #3.
 Make each implementation slice ready only when its own reviewed contract is coherent.
