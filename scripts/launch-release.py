@@ -14,4 +14,4 @@ for name in ['libwhisper.so.1', 'libggml.so.0', 'libggml-base.so.0',
 for key in ['LD_LIBRARY_PATH', 'APPDIR', 'APPIMAGE', 'NO_AT_BRIDGE']:
     os.environ.pop(key, None)
 os.environ['DIPPER_WHISPER_DIR'] = str(release / 'runtime')
-os.execv(release / 'dipper', ['dipper', *sys.argv[1:]])
+os.execv(release / 'feder', ['feder', *sys.argv[1:]])

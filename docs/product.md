@@ -107,7 +107,7 @@ No FreeFlow-inspired feature or experiment is scheduled. Hold remains preferred;
 realtime recognition is interesting but has no current priority. Kyle sees more
 potential in a future configurable keyword library with explicit replacements,
 such as `Merchen` → `mergen` in his German technical dictation. This relates to
-[issue #8](https://github.com/KyleDerZweite/dipper/issues/8), remains deferred,
+[issue #8](https://github.com/KyleDerZweite/feder/issues/8), remains deferred,
 and does not authorize implementation or establish general matching rules.
 
 Wispr Flow and Superwhisper inspired some of the ideas below. They are not a
@@ -122,7 +122,7 @@ decision. Candidate areas include:
 - Personal vocabulary, reviewed spelling corrections, replacements, and snippets.
   Kyle wants configurable expansion of spoken abbreviations into replacement
   text as a later feature, not a pilot acceptance requirement. Track it in
-  [issue #8](https://github.com/KyleDerZweite/dipper/issues/8).
+  [issue #8](https://github.com/KyleDerZweite/feder/issues/8).
 - Modes for raw text, messages, email, and technical prompts, with appropriate
   model, language, and processing settings.
 - Context-aware output and editing selected text through a shortcut or spoken
@@ -152,7 +152,7 @@ SmolLM3-3B, Qwen3-1.7B and Qwen3-0.6B were compared separately; no live cleanup
 model is selected. Kyle chose Turbo activation and model comparison before
 model-management UI. The accepted future UI includes public Hugging Face
 downloads and local GGUF folder, Reload and selection behavior, tracked in
-[issue #22](https://github.com/KyleDerZweite/dipper/issues/22).
+[issue #22](https://github.com/KyleDerZweite/feder/issues/22).
 
 On 2026-10-14, the owner replaced the old Qwen3-0.6B micro cleanup candidate
 with Qwen3.5-0.8B and requested current model comparisons. Raw dictation

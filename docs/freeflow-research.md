@@ -12,7 +12,7 @@ Kyle declined the initial shortcut, recovery, vocabulary and editing suggestions
 
 After reviewing the follow-up, Kyle also deferred the pipeline and design ideas because they offer no sufficient current benefit. Realtime recognition remains an interesting experiment with no current priority. Revisit only after an explicit decision to resume.
 
-Kyle prefers exploring a configurable keyword library later. The concrete desired replacement is `Merchen` → `mergen` in his German dictation, where he means the English-derived technical verb. This is an explicit text replacement, separate from FreeFlow's vocabulary hints to an LLM. It relates to [issue #8](https://github.com/KyleDerZweite/dipper/issues/8). The example does not settle general matching rules, capitalization, inflections or implementation scope. No keyword-library implementation is authorized by this research decision.
+Kyle prefers exploring a configurable keyword library later. The concrete desired replacement is `Merchen` → `mergen` in his German dictation, where he means the English-derived technical verb. This is an explicit text replacement, separate from FreeFlow's vocabulary hints to an LLM. It relates to [issue #8](https://github.com/KyleDerZweite/feder/issues/8). The example does not settle general matching rules, capitalization, inflections or implementation scope. No keyword-library implementation is authorized by this research decision.
 
 ### Models and pipeline
 

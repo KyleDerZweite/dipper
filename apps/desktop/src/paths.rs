@@ -132,9 +132,8 @@ impl AppPaths {
         if previous.as_deref() != Some(&branded) {
             atomic_write(&path, branded.as_bytes())?;
         }
-        // GTK's Wayland window uses the executable name as its app ID. KDE
-        // resolves its titlebar/task icon through this hidden alias, while the
-        // portal continues to use the full identifier above.
+        // Keep the executable-name alias for older GTK sessions and pinned
+        // launchers. New Wayland windows use the full desktop ID above.
         let alias = applications.join("dipper.desktop");
         if !alias.exists()
             || fs::read_to_string(&alias).is_ok_and(|entry| entry == old_branded || entry == legacy)

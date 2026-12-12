@@ -139,7 +139,7 @@ advisories with an existing `cargo-audit` installation, run `cargo audit` from t
 checkout. Review unmaintained-dependency notices separately from vulnerabilities;
 do not replace the accepted Rust/Tauri architecture merely to suppress a notice.
 
-On 2026-10-28, GitHub reported [medium-severity alert #1](https://github.com/KyleDerZweite/dipper/security/dependabot/1)
+On 2026-10-28, GitHub reported [medium-severity alert #1](https://github.com/KyleDerZweite/feder/security/dependabot/1)
 for `glib 0.18.5`, [RUSTSEC-2024-0429](https://rustsec.org/advisories/RUSTSEC-2024-0429.html).
 The advisory fixes `VariantStrIter` unsoundness in `glib >=0.20.0`; the desktop's
 GTK 0.18 and WebKitGTK 2.0.2 dependencies require GLib 0.18. A direct version bump

@@ -57,18 +57,18 @@ question. This changes delivery sequencing, not the final pilot acceptance gates
 
 1. Use the accepted [pilot contract](pilot.md) and existing experimental evidence
    to design a bounded app foundation and module interfaces in
-   [issue #4](https://github.com/KyleDerZweite/dipper/issues/4). The owner selected an independent app in [ADR-0001](adr/0001-own-dipper-app.md).
+   [issue #4](https://github.com/KyleDerZweite/feder/issues/4). The owner selected an independent app in [ADR-0001](adr/0001-own-dipper-app.md).
    Rust core and Tauri desktop are selected in [ADR-0002](adr/0002-rust-core-tauri-desktop.md). Whisper large-v3 is the accepted first live
    baseline; Qwen is excluded from active candidates, with historical evidence preserved.
 2. Once a useful slice has reviewed responsibilities, interfaces, dependency
    directions, and acceptance evidence, prepare its implementation issue through
-   [issue #5](https://github.com/KyleDerZweite/dipper/issues/5). Keep one PR per
+   [issue #5](https://github.com/KyleDerZweite/feder/issues/5). Keep one PR per
    useful slice. Do not import the throwaway prototype wholesale into main.
-3. Continue corpus work in [issue #2](https://github.com/KyleDerZweite/dipper/issues/2)
+3. Continue corpus work in [issue #2](https://github.com/KyleDerZweite/feder/issues/2)
    alongside app development. The accepted 13-slot corpus remains a useful target,
    not an app-start gate. Do not call partial recordings corpus completion.
 4. Continue the final comparison in
-   [issue #3](https://github.com/KyleDerZweite/dipper/issues/3). It still needs
+   [issue #3](https://github.com/KyleDerZweite/feder/issues/3). It still needs
    representative recordings and actual workflow evidence. Starting app work
    does not prove quality acceptance, global hold-to-record, T3 insertion,
    recovery, or the 30-second release-to-insertion gate.
@@ -109,4 +109,4 @@ newlines, shell prompts, and text interfaces without unintended execution.
 
 ## Accepted delivery model
 
-Kyle selected one PR per useful slice on 2026-10-13. Each slice must reference its reviewed component contract, dependencies, and acceptance evidence. Define the slices and integration sequence after the component contracts in [issue #4](https://github.com/KyleDerZweite/dipper/issues/4) are coherent. [Issue #5](https://github.com/KyleDerZweite/dipper/issues/5) tracks the remaining breakdown.
+Kyle selected one PR per useful slice on 2026-10-13. Each slice must reference its reviewed component contract, dependencies, and acceptance evidence. Define the slices and integration sequence after the component contracts in [issue #4](https://github.com/KyleDerZweite/feder/issues/4) are coherent. [Issue #5](https://github.com/KyleDerZweite/feder/issues/5) tracks the remaining breakdown.

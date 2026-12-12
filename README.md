@@ -29,11 +29,17 @@ Hold a key, speak, and release. Feder records audio locally, transcribes it with
 
 ## Dictionary
 
-Open **Dictionary**, choose a suggestion or add a word, then select **Save dictionary**.
-Rules start empty. A saved rule such as `merche → merge` replaces a whole word
-regardless of capitalization. The replacement uses the spelling you entered.
-A rule for `flow` also changes a correctly recognized “flow”, but leaves “workflow”
-alone. Remove the row and save again to stop using it.
+Open **Dictionary**, choose a suggestion or add a word, then try a sentence
+before saving. Rules start inactive. Add short phrases containing the word
+as Feder hears it, separated by semicolons. For example, to correct `Soul`
+to `Sol`, add `GPT 6.2 Soul` under **Change in** and `Yuna Soul` under
+**Keep in**. A keep example wins when both match. An isolated “Soul” stays
+unchanged.
+
+Matching ignores capitalization, treats dotted versions alike, and accepts
+hyphens between words. Each example can include up to five words on either
+side. **Save dictionary** activates the examples locally. Remove a row and
+save again to stop using it.
 
 New dictations and Journal retries use the saved rules. Copy uses the result
 stored with that attempt. Expand **Original before dictionary** in Journal

@@ -7,7 +7,7 @@ use dipper_core::{
     audio,
     capture::{Capture, CaptureDiagnostics, InputDevice},
     dictation::{Dictation, DictationSnapshot},
-    dictionary::Rule,
+    dictionary::{self, Rule},
     journal::Journal,
     protocol::{self, RecognitionModel},
     settings::Settings,
@@ -72,6 +72,16 @@ fn desktop(state: &AppState) -> Result<&Arc<DesktopAdapter>, String> {
 #[tauri::command]
 fn get_snapshot(state: State<'_, AppState>) -> DictationSnapshot {
     state.dictation.snapshot()
+}
+#[tauri::command]
+fn dictionary_suggestions() -> Vec<Rule> {
+    dictionary::suggestions()
+}
+#[tauri::command]
+fn preview_dictionary(rules: Vec<Rule>, text: String) -> Result<String, String> {
+    dictionary::apply(&rules, &text)
+        .map(|output| output.unwrap_or(text))
+        .map_err(|e| e.to_string())
 }
 #[tauri::command]
 fn get_dictionary(state: State<'_, AppState>) -> Result<Vec<Rule>, String> {
@@ -833,7 +843,7 @@ fn main() -> Result<()> {
     let settings = Settings::load(&paths.settings, &paths.data)?;
     let journal = Arc::new(Journal::open(&paths.data, &paths.state)?);
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
+        .invoke_handler(tauri::generate_handler![dictionary_suggestions, preview_dictionary, get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
         .setup(move |app| {
             let brand = app.default_window_icon().ok_or_else(|| anyhow::anyhow!("Embedded Feder logo missing"))?.clone();
             let tray_logo = small_logo(&brand);

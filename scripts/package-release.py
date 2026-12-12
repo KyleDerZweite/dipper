@@ -45,7 +45,7 @@ def main():
     if json.loads((ROOT / 'apps/desktop/tauri.conf.json').read_text())['version'] != version:
         raise SystemExit('Cargo and desktop version metadata must agree.')
     identity = f'{version}-{revision[:12]}-fedora{fedora}-{platform.machine()}'
-    dest = ROOT / 'target/dist' / ('dipper-' + identity)
+    dest = ROOT / 'target/dist' / ('feder-' + identity)
     if dest.exists():
         raise SystemExit(f'Release already staged: {dest}')
     dest.mkdir(parents=True)
@@ -54,7 +54,7 @@ def main():
         if subprocess.check_output([str(release / 'dipper'), '--version'], text=True).strip() != expected:
             raise RuntimeError('App binary revision does not match source; rebuild first.')
         for name in ['dipper', 'dipper-worker', 'dipper-clipboard']:
-            shutil.copy2(release / name, dest / name)
+            shutil.copy2(release / name, dest / ('feder' if name == 'dipper' else name))
         libdir = dest / 'runtime/build/bin'
         libdir.mkdir(parents=True)
         for name in LIBS:

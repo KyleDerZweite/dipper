@@ -19,8 +19,13 @@ The implementation contract below consolidates accepted scope and technical choi
 
 Feder stores opt-in replacements in `dictionary.json` beside `settings.json`.
 Keeping this file separate lets older releases read settings unchanged.
-The core matches Unicode word tokens once after recognition. Replacement text
-does not trigger other rules. A changed output is persisted as `processed_text`
+Each rule supplies positive and negative context examples. The core compares
+adjacent words on either side of each candidate against these examples, ignoring
+case and generalizing dotted version numbers. A positive match is required and
+a negative match vetoes it. Missing context, including legacy rules without
+examples, leaves the original intact. The preview and insertion use the same
+deterministic matcher. There is no background learning or model download.
+Replacement text does not trigger other rules. A changed output is persisted as `processed_text`
 in the attempt details alongside the original `raw_text` column before dispatch.
 Dictionary errors retain the original and suppress automatic insertion.
 Journal retries use the current dictionary and never dispatch. Journal Copy
@@ -170,7 +175,7 @@ accepted goals, not measured app behavior. Cancellation, busy behavior, worker
 failure, and stale-result suppression still need a reviewed contract. Do not
 resume prototype iterations to establish these app-specific checks.
 
-[Streaming recognition and cleanup](https://github.com/KyleDerZweite/dipper/issues/11)
+[Streaming recognition and cleanup](https://github.com/KyleDerZweite/feder/issues/11)
 are deferred optimizations. They may reduce work remaining after release, but
 repeated inference can increase resource use.
 Interim text can change with later speech, including spoken self-corrections.

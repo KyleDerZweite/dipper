@@ -92,6 +92,7 @@ a {
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
+textarea:focus-visible,
 select:focus-visible,
 summary:focus-visible,
 .journal-card:focus-visible {
@@ -1515,6 +1516,44 @@ p {
 
 .dictionary-row button {
   padding: 0;
+}
+
+.dictionary-entry {
+  border-bottom: 1px solid var(--border-subtle);
+  padding-block: 6px 12px;
+}
+
+.dictionary-entry summary {
+  cursor: pointer;
+  color: var(--fg-secondary);
+  font-size: 12px;
+}
+
+.dictionary-entry label,
+#dictionary-test label {
+  display: block;
+  margin-block: 8px 4px;
+  font-size: 12px;
+}
+
+.dictionary-entry textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  font: inherit;
+  color: var(--fg-primary);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  resize: vertical;
+}
+
+#dictionary-result {
+  display: block;
+  margin-top: 6px;
+  color: var(--accent-sage-soft);
+  overflow-wrap: anywhere;
 }
 
 #save-dictionary {

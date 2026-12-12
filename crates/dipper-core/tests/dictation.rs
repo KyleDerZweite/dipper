@@ -439,6 +439,8 @@ async fn dictionary_is_opt_in_and_preserves_both_versions_after_edits() {
         .save_dictionary(&[Rule {
             heard: "t3".into(),
             replacement: "Feder".into(),
+            examples: "aus T3".into(),
+            exceptions: String::new(),
         }])
         .unwrap();
     assert_eq!(engine.dictionary().unwrap()[0].replacement, "Feder");
@@ -938,6 +940,8 @@ async fn retry_recognition_recovers_failed_capture_without_touching_target_or_cl
         .save_dictionary(&[Rule {
             heard: "T3".into(),
             replacement: "Feder".into(),
+            examples: "aus T3".into(),
+            exceptions: String::new(),
         }])
         .unwrap();
     let text = fixture

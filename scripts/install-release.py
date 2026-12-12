@@ -119,7 +119,8 @@ def verify(bundle):
     for row in manifest['files']:
         if 'link' in row and str(Path(row['path']).parent / row['link']) not in expected:
             raise ValueError('Library link target is unlisted')
-    for required in ['dipper', 'dipper-worker', 'dipper-clipboard', 'launch', 'install.py', 'logo.png', 'WHISPER-LICENSE', 'runtime/build/bin/libwhisper.so', 'runtime/build/bin/libwhisper.so.1', 'runtime/build/bin/libggml.so.0', 'runtime/build/bin/libggml-base.so.0', 'runtime/build/bin/libggml-cpu.so.0', 'runtime/build/bin/libggml-vulkan.so.0']:
+    app_binary = 'feder' if manifest.get('product_name') == 'Feder' else 'dipper'
+    for required in [app_binary, 'dipper-worker', 'dipper-clipboard', 'launch', 'install.py', 'logo.png', 'WHISPER-LICENSE', 'runtime/build/bin/libwhisper.so', 'runtime/build/bin/libwhisper.so.1', 'runtime/build/bin/libggml.so.0', 'runtime/build/bin/libggml-base.so.0', 'runtime/build/bin/libggml-cpu.so.0', 'runtime/build/bin/libggml-vulkan.so.0']:
         if required not in expected:
             raise ValueError(f'Release is incomplete: {required}')
     return manifest
@@ -177,8 +178,15 @@ def activate(args):
                     shutil.rmtree(stage)
     settings = args.data_dir / 'settings.json'
     entries = [args.applications_dir / name for name in ['io.github.KyleDerZweite.dipper.desktop', 'dipper.desktop']]
-    executable = args.bin_dir / 'dipper'
+    # KWin can look up the icon by the Wayland app ID before reading the launcher.
+    icon_id = 'io.github.KyleDerZweite.dipper'
+    icon = args.applications_dir.parent / 'icons/hicolor/512x512/apps' / (icon_id + '.png')
+    executable = args.bin_dir / 'feder'
     paths = [settings, *entries, executable, previous, current]
+    manage_icon = not (icon.is_symlink() or icon.exists()) or (
+        icon.is_symlink() and icon.readlink() == current / 'logo.png')
+    if manage_icon:
+        paths.append(icon)
     for path in paths:
         path.parent.mkdir(parents=True, exist_ok=True)
     transaction = {'before': [{'path': str(p), 'value': snapshot(p)} for p in paths]}
@@ -198,9 +206,12 @@ def activate(args):
         quoted = launch.replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$')
         # Releases before the rebrand have no product name in their manifest.
         name = 'Feder' if metadata.get('product_name') == 'Feder' else 'Dipper'
+        if manage_icon:
+            link(icon, current / 'logo.png')
+        icon_value = icon_id if manage_icon else desktop_string(current / 'logo.png')
         entry = (f'[Desktop Entry]\nType=Application\nName={name}\nComment=Local voice dictation\n'
-                 f'Exec="{quoted}" --show\nIcon={desktop_string(current / "logo.png")}\n'
-                 'Terminal=false\nCategories=Utility;\nStartupWMClass=dipper\n')
+                 f'Exec="{quoted}" --show\nIcon={icon_value}\n'
+                 f'Terminal=false\nCategories=Utility;\nStartupWMClass={name.lower()}\n')
         atomic(entries[0], entry.encode(), 0o644)
         atomic(entries[1], (entry + 'NoDisplay=true\n').encode(), 0o644)
         link(executable, current / 'launch')
@@ -221,7 +232,7 @@ def main():
     home = Path.home()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('bundle', nargs='?', type=Path, default=Path(__file__).resolve().parent)
-    parser.add_argument('--prefix', type=Path, default=home / '.local/opt/dipper')
+    parser.add_argument('--prefix', type=Path, default=home / '.local/opt/feder')
     parser.add_argument('--data-dir', type=Path, default=Path(os.environ['DIPPER_DATA_DIR']) if 'DIPPER_DATA_DIR' in os.environ else Path(os.environ.get('XDG_DATA_HOME', home / '.local/share')) / 'dipper/app')
     parser.add_argument('--applications-dir', type=Path, default=Path(os.environ.get('XDG_DATA_HOME', home / '.local/share')) / 'applications')
     parser.add_argument('--bin-dir', type=Path, default=home / '.local/bin')
