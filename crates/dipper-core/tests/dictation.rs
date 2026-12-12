@@ -8,6 +8,7 @@ use dipper_core::{
         CaptureProgress, CaptureProvider, CaptureRun, CaptureStop, InputCatalog, InputDevice,
     },
     dictation::Dictation,
+    dictionary::Rule,
     journal::{CaptureOutcome, CaptureTicket, Journal, RecordingSnapshot},
     protocol::RecognitionModel,
     settings::Settings,
@@ -411,6 +412,46 @@ async fn target_is_reserved_at_admission_and_away_return_before_qualification_st
     assert_eq!(record.attempts[0].state, "complete");
     assert_eq!(record.insertions[0].state, "suppressed");
     assert_eq!(record.insertions[0].stage, "unchanged");
+}
+
+#[tokio::test]
+async fn broken_dictionary_preserves_recognition_without_pasting() {
+    let fixture = Fixture::new("normal");
+    fs::write(fixture.marker("dictionary.json"), "{").unwrap();
+    fixture.dictation.begin().unwrap();
+    fixture.recording().await;
+    fixture.dictation.release();
+    fixture.idle().await;
+    let record = fixture.record();
+    assert_eq!(record.attempts[0].output_text(), Some(TEXT));
+    assert!(record.attempts[0].details["dictionary_error"].is_string());
+    assert!(record.insertions.is_empty());
+    assert!(fixture.target.delivered().is_empty());
+    assert!(fixture.dictation.snapshot().error);
+}
+
+#[tokio::test]
+async fn dictionary_is_opt_in_and_preserves_both_versions_after_edits() {
+    let fixture = Fixture::new("normal");
+    let engine = &fixture.dictation;
+    assert!(engine.dictionary().unwrap().is_empty());
+    engine
+        .save_dictionary(&[Rule {
+            heard: "t3".into(),
+            replacement: "Feder".into(),
+        }])
+        .unwrap();
+    assert_eq!(engine.dictionary().unwrap()[0].replacement, "Feder");
+    engine.begin().unwrap();
+    fixture.recording().await;
+    assert!(engine.save_dictionary(&[]).is_err());
+    engine.release();
+    fixture.idle().await;
+    engine.save_dictionary(&[]).unwrap();
+    assert_eq!(fixture.target.delivered(), vec!["Grüße aus Feder."]);
+    let record = fixture.record();
+    assert_eq!(record.attempts[0].raw_text.as_deref(), Some(TEXT));
+    assert_eq!(record.attempts[0].output_text(), Some("Grüße aus Feder."));
 }
 
 #[tokio::test]
@@ -892,12 +933,19 @@ async fn retry_recognition_recovers_failed_capture_without_touching_target_or_cl
     assert_eq!(failed.attempts[0].state, "canceled");
     assert!(fixture.target.delivered().is_empty());
 
+    fixture
+        .dictation
+        .save_dictionary(&[Rule {
+            heard: "T3".into(),
+            replacement: "Feder".into(),
+        }])
+        .unwrap();
     let text = fixture
         .dictation
         .retry_recognition(failed.recording_id)
         .await
         .unwrap();
-    assert_eq!(text, TEXT);
+    assert_eq!(text, "Grüße aus Feder.");
     assert!(fixture.target.delivered().is_empty());
     assert!(!fixture.target.dispatch_entered.load(Ordering::SeqCst));
 

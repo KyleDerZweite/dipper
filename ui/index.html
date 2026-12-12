@@ -26,6 +26,10 @@
           <span class="nav-label">Journal</span>
           <span id="nav-recovery-badge" class="nav-badge" hidden>0</span>
         </a>
+        <a class="nav-link" href="#dictionary" aria-label="Dictionary" title="Dictionary">
+          <svg class="icon" aria-hidden="true"><use href="icons.svg#icon-dictionary"/></svg>
+          <span class="nav-label">Dictionary</span>
+        </a>
         <a class="nav-link" href="#settings" aria-label="Settings" title="Settings">
           <svg class="icon" aria-hidden="true"><use href="icons.svg#icon-settings"/></svg>
           <span class="nav-label">Settings</span>
@@ -151,6 +155,50 @@
           </div>
         </section>
 
+        <section id="view-dictionary" class="view" aria-label="Dictionary" hidden>
+          <form id="dictionary-form" autocomplete="off">
+            <fieldset id="dictionary-fields" disabled>
+              <div class="card settings-card">
+                <div>
+                  <h2 class="section-heading">Word replacements</h2>
+                  <p class="section-subtitle">Match whole words in any capitalization. Feder uses your exact spelling for new transcripts and keeps the original in Journal.</p>
+                </div>
+                <div id="dictionary-suggestions">
+                  <p class="section-subtitle">Select a suggestion to add it. Every matching word will change, even when it was heard correctly.</p>
+                  <div class="dictionary-actions">
+                    <button type="button" class="secondary-button" data-heard="merche" data-replacement="merge">merche → merge</button>
+                    <button type="button" class="secondary-button" data-heard="flow" data-replacement="low">flow → low</button>
+                    <button type="button" class="secondary-button" data-heard="soul" data-replacement="sol">soul → sol</button>
+                  </div>
+                </div>
+                <div>
+                  <p id="dictionary-empty" class="section-subtitle">No replacements yet.</p>
+                  <div class="dictionary-row" id="dictionary-columns" hidden>
+                    <span>Heard</span><span></span><span>Replace with</span>
+                  </div>
+                  <div id="dictionary-rows"></div>
+                </div>
+                <div class="dictionary-actions">
+                  <button type="button" class="secondary-button" id="add-word">+ Add word</button>
+                  <button type="submit" class="primary-button" id="save-dictionary" disabled>Save dictionary</button>
+                </div>
+              </div>
+            </fieldset>
+            <p id="dictionary-status" class="section-subtitle" role="status">Loading dictionary…</p>
+            <button type="button" class="secondary-button" id="reload-dictionary" hidden>Retry</button>
+          </form>
+          <template id="dictionary-row">
+            <div class="dictionary-row">
+              <input name="heard" aria-label="Heard" placeholder="One word" required maxlength="128" spellcheck="false">
+              <span aria-hidden="true">→</span>
+              <input name="replacement" aria-label="Replace with" placeholder="Your spelling" required maxlength="256" spellcheck="false">
+              <button type="button" class="quiet-button" aria-label="Remove replacement" title="Remove replacement">
+                <svg class="icon" aria-hidden="true"><use href="icons.svg#icon-close"/></svg>
+              </button>
+            </div>
+          </template>
+        </section>
+
         <section id="view-settings" class="view settings-view" aria-label="Settings" hidden>
           <form id="settings" novalidate>
             <fieldset id="settings-fields">
@@ -250,6 +298,7 @@
 <script src="journal_format.js"></script>
 <script src="transcript.js"></script>
 <script src="waveform.js"></script>
+<script src="dictionary.js"></script>
 <script src="app.js"></script>
 <script src="window.js"></script>
 </body>

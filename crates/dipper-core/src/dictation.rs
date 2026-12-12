@@ -1,6 +1,7 @@
 //! Coordinates the accepted raw chain. Native and UI implementations stay outside it.
 use crate::{
     capture::{CaptureProvider, CaptureStop, NativeCaptureProvider},
+    dictionary::{self, Rule},
     journal::Journal,
     protocol::{AudioSource, JobIdentity},
     recognition::{
@@ -189,6 +190,17 @@ impl Dictation {
     }
     pub fn journal(&self) -> Arc<Journal> {
         self.journal.clone()
+    }
+    pub fn dictionary(&self) -> Result<Vec<Rule>> {
+        dictionary::load(&self.settings_path.with_file_name("dictionary.json"))
+    }
+    pub fn save_dictionary(&self, rules: &[Rule]) -> Result<()> {
+        let active = self.active.lock().unwrap();
+        ensure!(
+            active.is_none() && !self.maintaining.load(Ordering::SeqCst),
+            "Wait until dictation and cleanup finish to save the dictionary."
+        );
+        dictionary::save(&self.settings_path.with_file_name("dictionary.json"), rules)
     }
     pub fn save_settings(&self, settings: Settings) -> Result<()> {
         let active = self.active.lock().unwrap();
@@ -774,7 +786,7 @@ impl Dictation {
             })
             .await?;
         let outcome = self.await_worker(generation, &worker, &canceled).await;
-        self.record_attempt(attempt_id, &outcome)?;
+        let processed = self.record_attempt(attempt_id, &outcome)?;
         if !target_done {
             let result = tokio::time::timeout(Duration::from_secs(12), &mut target_task.0)
                 .await
@@ -797,8 +809,8 @@ impl Dictation {
                 })))
             };
         }
-        let text = outcome
-            .raw_transcript
+        let text = processed
+            .or(outcome.raw_transcript)
             .context("successful recognition has no transcript")?;
         if text.trim().is_empty() {
             return Ok("No text returned. Clipboard unchanged.".into());
@@ -853,7 +865,7 @@ impl Dictation {
         &self,
         id: uuid::Uuid,
         outcome: &crate::recognition::RecognitionOutcome,
-    ) -> Result<()> {
+    ) -> Result<Option<String>> {
         let state = match outcome.status {
             RecognitionStatus::Succeeded => "complete",
             RecognitionStatus::NoText => "no_text",
@@ -865,8 +877,24 @@ impl Dictation {
             "release_to_result_ms".into(),
             json!(self.release_elapsed_ms(outcome.identity.generation)),
         );
+        let processed = match (
+            outcome.status == RecognitionStatus::Succeeded,
+            outcome.raw_transcript.as_deref(),
+        ) {
+            (true, Some(raw)) => self
+                .dictionary()
+                .and_then(|rules| dictionary::apply(&rules, raw)),
+            _ => Ok(None),
+        };
+        match &processed {
+            Ok(Some(text)) => details["processed_text"] = json!(text),
+            Err(error) => details["dictionary_error"] = json!(error.to_string()),
+            _ => {}
+        }
         self.journal
-            .finish_attempt(id, state, outcome.raw_transcript.as_deref(), details)
+            .finish_attempt(id, state, outcome.raw_transcript.as_deref(), details)?;
+        processed
+            .context("Dictionary failed. Original transcript saved in Journal. Nothing inserted.")
     }
     fn release_elapsed_ms(&self, generation: u64) -> Option<u64> {
         self.active
@@ -1013,7 +1041,8 @@ impl Dictation {
         }
         let outcome = self.await_worker(generation, &worker, &canceled).await;
         *worker_slot.lock().unwrap() = None;
-        self.record_attempt(attempt_id, &outcome)
+        let processed = self
+            .record_attempt(attempt_id, &outcome)
             .map_err(|e| (format!("{e:#}"), true))?;
         if canceled.is_cancelled() || outcome.status == RecognitionStatus::Canceled {
             return Err((
@@ -1035,8 +1064,8 @@ impl Dictation {
                 true,
             ));
         }
-        let text = outcome
-            .raw_transcript
+        let text = processed
+            .or(outcome.raw_transcript)
             .ok_or_else(|| ("successful recognition has no transcript".into(), true))?;
         if text.trim().is_empty() {
             return Ok((

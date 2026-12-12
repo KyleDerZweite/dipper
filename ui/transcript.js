@@ -66,7 +66,7 @@ window.DipperTranscript = {
         const list = Array.isArray(rows) ? rows : [];
         recording = list.find((row) => hasNonEmptyText(row)) || list[0] || null;
         const hasText = hasNonEmptyText(recording);
-        text.textContent = hasText ? recording.raw_text : "No transcript yet.";
+        text.textContent = hasText ? (recording.processed_text ?? recording.raw_text) : "No transcript yet.";
         text.className = hasText ? "transcript-preview" : "transcript-preview is-empty";
 
         const isRecovered = Boolean(

@@ -15,6 +15,18 @@ Rust core and Tauri desktop are accepted in [ADR-0002](adr/0002-rust-core-tauri-
 The implementation contract below consolidates accepted scope and technical choices. Independent Worker, Capture/Journal, and Desktop reviews found no remaining contract blockers. The useful raw implementation and dated integration evidence are recorded in the
 [development guide](development.md). Full-pilot acceptance remains separate.
 
+## Dictionary processing
+
+Feder stores opt-in replacements in `dictionary.json` beside `settings.json`.
+Keeping this file separate lets older releases read settings unchanged.
+The core matches Unicode word tokens once after recognition. Replacement text
+does not trigger other rules. A changed output is persisted as `processed_text`
+in the attempt details alongside the original `raw_text` column before dispatch.
+Dictionary errors retain the original and suppress automatic insertion.
+Journal retries use the current dictionary and never dispatch. Journal Copy
+prefers the stored result and falls back to the original for unchanged or legacy
+attempts. No prompt, model or audio changes are involved.
+
 ## Evidence and limits
 
 The preserved local experiment at `prototype/native-recorder`, revision

@@ -389,6 +389,7 @@
     const modelMeta = row.model_profile ? getModelProfileMeta(row.model_profile) : null;
     const haystack = [
       row.raw_text,
+      row.processed_text,
       row.detail,
       row.failure_hint,
       row.failure_category,
@@ -404,7 +405,7 @@
       modelMeta?.shortLabel,
       row.capture_diagnostics?.pipewire_error,
       ...(Array.isArray(row.attempts)
-        ? row.attempts.flatMap((a) => [a.raw_text, a.error, a.model_profile, a.state])
+        ? row.attempts.flatMap((a) => [a.raw_text, a.processed_text, a.error, a.model_profile, a.state])
         : []),
     ]
       .filter((part) => typeof part === "string" && part.length > 0)

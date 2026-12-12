@@ -27,6 +27,18 @@ Hold a key, speak, and release. Feder records audio locally, transcribes it with
 - **Multilingual**: Automatic language detection without translation (built around German + English technical speech).
 - **Tray-resident**: Runs quietly in the system tray alongside a compact desktop UI for status, Journal history, and settings.
 
+## Dictionary
+
+Open **Dictionary**, choose a suggestion or add a word, then select **Save dictionary**.
+Rules start empty. A saved rule such as `merche → merge` replaces a whole word
+regardless of capitalization. The replacement uses the spelling you entered.
+A rule for `flow` also changes a correctly recognized “flow”, but leaves “workflow”
+alone. Remove the row and save again to stop using it.
+
+New dictations and Journal retries use the saved rules. Copy uses the result
+stored with that attempt. Expand **Original before dictionary** in Journal
+to see the unmodified transcript. Editing rules never rewrites older attempts.
+
 ## About this project
 
 Feder is a small, single-purpose tool I built and maintain for my own daily use on Fedora KDE. The entire codebase is AI-generated.

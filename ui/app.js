@@ -4,7 +4,7 @@
   const F = window.DipperFormat;
   const $ = (id) => document.getElementById(id);
   const invoke = window.__TAURI__?.core.invoke;
-  const titles = { dictation: "Dictation", journal: "Journal", settings: "Settings" };
+  const titles = { dictation: "Dictation", journal: "Journal", dictionary: "Dictionary", settings: "Settings" };
   const configurationActions = [
     "save",
     "configure-hold",
@@ -15,6 +15,7 @@
 
   const pending = new Set();
   const audioRegistry = F.createAudioUrlRegistry();
+  const dictionary = window.FederDictionary(call);
   const wave = window.DipperWaveform($("dictation-waveform"));
 
   let busy = false;
@@ -154,6 +155,7 @@
     const configurationPending = configurationActions.some((id) => pending.has(id));
     const fieldsDisabled = busy || configurationPending;
     $("settings-fields").disabled = fieldsDisabled;
+    dictionary.setBusy(busy);
     for (const card of document.querySelectorAll("[data-model-card]")) {
       card.disabled = fieldsDisabled;
     }
@@ -757,7 +759,15 @@
       if (attempt.raw_text) {
         const text = document.createElement("p");
         text.className = "attempt-text";
-        text.textContent = attempt.raw_text;
+        if (attempt.processed_text) {
+          const output = document.createElement("p");
+          output.className = "attempt-text";
+          output.textContent = attempt.processed_text;
+          item.append(output);
+          text.textContent = "Original: " + attempt.raw_text;
+        } else {
+          text.textContent = attempt.raw_text;
+        }
         item.append(text);
       } else if (attempt.error) {
         const err = document.createElement("p");
@@ -984,8 +994,18 @@
     if (hasTranscriptText) {
       const transcript = document.createElement("p");
       transcript.className = "transcript";
-      transcript.textContent = recording.raw_text;
+      transcript.textContent = recording.processed_text ?? recording.raw_text;
       card.append(transcript);
+      if (recording.processed_text) {
+        const original = document.createElement("details");
+        original.className = "card-disclosure";
+        original.append(buildDisclosureSummary("Original before dictionary"));
+        const raw = document.createElement("p");
+        raw.className = "attempt-text";
+        raw.textContent = recording.raw_text;
+        original.append(raw);
+        card.append(original);
+      }
     }
 
     if (recording.detail && (!failure || recording.detail !== failure.hint)) {

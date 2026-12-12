@@ -1479,6 +1479,53 @@ p {
   overflow-wrap: anywhere;
 }
 
+/* Dictionary */
+.dictionary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#dictionary-suggestions {
+  border-block: 1px solid var(--border-subtle);
+  padding-block: 12px;
+}
+
+#dictionary-suggestions .dictionary-actions {
+  margin-top: 10px;
+}
+
+#dictionary-suggestions button[disabled] {
+  display: none;
+}
+
+.dictionary-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 7px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.dictionary-row input {
+  padding-inline: 8px;
+}
+
+.dictionary-row button {
+  padding: 0;
+}
+
+#save-dictionary {
+  margin-left: auto;
+}
+
+#dictionary-status {
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+
 /* Settings View */
 fieldset {
   border: 0;

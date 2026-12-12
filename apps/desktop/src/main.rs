@@ -7,6 +7,7 @@ use dipper_core::{
     audio,
     capture::{Capture, CaptureDiagnostics, InputDevice},
     dictation::{Dictation, DictationSnapshot},
+    dictionary::Rule,
     journal::Journal,
     protocol::{self, RecognitionModel},
     settings::Settings,
@@ -73,6 +74,17 @@ fn get_snapshot(state: State<'_, AppState>) -> DictationSnapshot {
     state.dictation.snapshot()
 }
 #[tauri::command]
+fn get_dictionary(state: State<'_, AppState>) -> Result<Vec<Rule>, String> {
+    state.dictation.dictionary().map_err(|e| e.to_string())
+}
+#[tauri::command]
+fn save_dictionary(state: State<'_, AppState>, rules: Vec<Rule>) -> Result<(), String> {
+    state
+        .dictation
+        .save_dictionary(&rules)
+        .map_err(|e| e.to_string())
+}
+#[tauri::command]
 fn get_settings(state: State<'_, AppState>) -> Settings {
     state.dictation.settings()
 }
@@ -129,6 +141,7 @@ struct AttemptSummary {
     id: uuid::Uuid,
     state: String,
     raw_text: Option<String>,
+    processed_text: Option<String>,
     error: Option<String>,
     model_profile: Option<String>,
     inference_ms: Option<u64>,
@@ -160,6 +173,7 @@ struct JournalRow {
     can_recover: bool,
     has_audio: bool,
     raw_text: Option<String>,
+    processed_text: Option<String>,
     detail: String,
     attempts: Vec<AttemptSummary>,
 }
@@ -249,6 +263,8 @@ async fn recent_recordings(state: State<'_, AppState>) -> Result<Vec<JournalRow>
                         attempt
                             .details
                             .get("error")
+                            .filter(|value| !value.is_null())
+                            .or_else(|| attempt.details.get("dictionary_error"))
                             .and_then(serde_json::Value::as_str)
                             .map(str::to_owned)
                     })
@@ -330,6 +346,7 @@ async fn recent_recordings(state: State<'_, AppState>) -> Result<Vec<JournalRow>
                     id: attempt.id,
                     state: attempt.state.clone(),
                     raw_text: attempt.raw_text.clone(),
+                    processed_text: attempt.processed_text().map(str::to_owned),
                     error: attempt
                         .details
                         .get("error")
@@ -382,6 +399,7 @@ async fn recent_recordings(state: State<'_, AppState>) -> Result<Vec<JournalRow>
                 can_recover: recording.recoverable,
                 has_audio: recording.audio.is_some() && recording.available_frames > 0,
                 raw_text: text,
+                processed_text: text_attempt.and_then(|a| a.processed_text().map(str::to_owned)),
                 detail,
                 attempts,
             }
@@ -556,13 +574,8 @@ async fn copy_transcript(state: State<'_, AppState>, recording_id: String) -> Re
         .attempts
         .iter()
         .rev()
-        .find_map(|attempt| {
-            attempt
-                .raw_text
-                .as_deref()
-                .filter(|s| !s.trim().is_empty())
-                .map(str::to_owned)
-        })
+        .find_map(|attempt| attempt.output_text())
+        .map(str::to_owned)
         .ok_or("No transcript retained")?;
     desktop(&state)?
         .copy_explicit(&text)
@@ -820,7 +833,7 @@ fn main() -> Result<()> {
     let settings = Settings::load(&paths.settings, &paths.data)?;
     let journal = Arc::new(Journal::open(&paths.data, &paths.state)?);
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_snapshot, get_settings, save_settings, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
+        .invoke_handler(tauri::generate_handler![get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
         .setup(move |app| {
             let brand = app.default_window_icon().ok_or_else(|| anyhow::anyhow!("Embedded Feder logo missing"))?.clone();
             let tray_logo = small_logo(&brand);

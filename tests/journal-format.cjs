@@ -114,6 +114,12 @@ test("Failure category presentation provides plain-English hints for capture err
   assert.match(custom.hint, /microphone disconnected/i);
 });
 
+test("Journal search includes the saved dictionary output of earlier attempts", () => {
+  const rows = [{ raw_text: "Retry", attempts: [{ raw_text: "merche", processed_text: "merge" }] }];
+  assert.equal(F.filterJournalRecordings(rows, { query: "merge" }).length, 1);
+  assert.equal(F.filterJournalRecordings(rows, { query: "merche" }).length, 1);
+});
+
 test("Journal filter and live search match transcripts, errors, failure categories, and devices", () => {
   const rows = [
     {

@@ -108,6 +108,16 @@ pub struct AttemptSnapshot {
     pub details: Value,
     pub diagnostic_error: Option<String>,
 }
+impl AttemptSnapshot {
+    pub fn processed_text(&self) -> Option<&str> {
+        self.details.get("processed_text").and_then(Value::as_str)
+    }
+    pub fn output_text(&self) -> Option<&str> {
+        self.processed_text()
+            .or(self.raw_text.as_deref())
+            .filter(|s| !s.trim().is_empty())
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct InsertionSnapshot {
     pub id: Uuid,
