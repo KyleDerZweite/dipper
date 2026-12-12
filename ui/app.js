@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const F = window.DipperFormat;
+  const F = window.FederFormat;
   const $ = (id) => document.getElementById(id);
   const invoke = window.__TAURI__?.core.invoke;
   const titles = { dictation: "Dictation", journal: "Journal", dictionary: "Dictionary", settings: "Settings" };
@@ -16,7 +16,7 @@
   const pending = new Set();
   const audioRegistry = F.createAudioUrlRegistry();
   const dictionary = window.FederDictionary(call);
-  const wave = window.DipperWaveform($("dictation-waveform"));
+  const wave = window.FederWaveform($("dictation-waveform"));
 
   let busy = false;
   let initialized = false;
@@ -47,7 +47,7 @@
   let timerIntervalId = null;
   let recordingFallbackStartMs = null;
 
-  const lastTranscript = window.DipperTranscript.mount(
+  const lastTranscript = window.FederTranscript.mount(
     $("last-transcript"),
     call,
     feedback,
@@ -1337,7 +1337,7 @@
     feedback(String(error), true);
   });
 
-  window.addEventListener("dipper-window-error", (event) => feedback(event.detail, true));
+  window.addEventListener("feder-window-error", (event) => feedback(event.detail, true));
   window.addEventListener("pagehide", () => {
     audioRegistry.revokeAll();
     if (timerIntervalId !== null) clearInterval(timerIntervalId);

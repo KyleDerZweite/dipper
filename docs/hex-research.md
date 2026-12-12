@@ -7,23 +7,23 @@ The inspected upstream `dev` revision was
 paths; those paths can change after this observation.
 
 Hex is an MIT-licensed Rust dictation app with local recognition and a Linux
-beta. Borrow behavior and evaluation cases, while preserving Dipper's accepted
+beta. Borrow behavior and evaluation cases, while preserving Feder's accepted
 independent Rust/Tauri app, Whisper large-v3-turbo with Auto recognition,
 per-job worker lifetime, Journal, and original-window insertion contract.
 Realtime recognition, replacement-library implementation, and UI polishing remain
 deferred. This report adds no implementation scope. See [product direction](product.md),
-[ADR-0002](adr/0002-rust-core-tauri-desktop.md), and
+[Decisions](decisions.md), and
 [cross-app insertion](cross-app-insertion.md).
 
 ## Reusable ideas and limits
 
-| Area | Observed Hex behavior | Dipper adaptation to consider later |
+| Area | Observed Hex behavior | Feder adaptation to consider later |
 | --- | --- | --- |
 | Text replacements | Literal, case-insensitive Unicode phrase matching. Longer overlapping matches win, then earlier position and rule order. Replacement output is not recursively matched within one pass. Empty output deletes a phrase and adjusts punctuation, spacing, and capitalization. | An explicit library could handle `Merchen` to `mergen` and abbreviation expansion without an LLM. Review case, punctuation, overlap, deletion, and German compound-word rules before selecting semantics. Preserve the raw transcript and rule identity. |
-| Corrections and vocabulary | Mode-specific replacements follow global replacements. Vocabulary can guide a processing prompt. Hex calls automatic replacements corrections in places. | Keep Dipper's distinctions between Text replacement, recognition vocabulary, spoken self-correction, and an explicit user Correction. Automatic output is never Confirmed wording. |
+| Corrections and vocabulary | Mode-specific replacements follow global replacements. Vocabulary can guide a processing prompt. Hex calls automatic replacements corrections in places. | Keep Feder's distinctions between Text replacement, recognition vocabulary, spoken self-correction, and an explicit user Correction. Automatic output is never Confirmed wording. |
 | Processing failure | Replacements precede optional OpenCode rewriting, followed by custom transformations. Rewriting errors or empty output preserve replacement-processed text and record latency and a fallback reason. A failed transformation chain preserves its input as one stage. | Keep the last usable stage result and separate stage outcomes in the Journal. An optional cleanup failure must not destroy usable recognition output. Cancellation and insertion eligibility still govern delivery. |
-| Desktop permissions | GlobalShortcuts portal reports granted bindings and session closure; RemoteDesktop portal can inject paste on KDE. No input-group access or privileged injection fallback. | Show granted bindings and actionable permission failures. Review session loss and release events independently of any future portal adoption. Preserve Dipper's KWin original-window guard. |
-| UI | Settings exposes listener state/errors, granted shortcuts, model preparation, and microphone behavior. Settings, Modes, and History share a window; the click-through recording/processing indicator avoids focus. Closing the window leaves dictation running. | Reuse state visibility and recovery actions in Tauri. Hex's Rune UI is not a reason to replace Tauri. History does not establish Dipper's retained audio, distinct attempts, Corrections, or crash-recovery contract. |
+| Desktop permissions | GlobalShortcuts portal reports granted bindings and session closure; RemoteDesktop portal can inject paste on KDE. No input-group access or privileged injection fallback. | Show granted bindings and actionable permission failures. Review session loss and release events independently of any future portal adoption. Preserve Feder's KWin original-window guard. |
+| UI | Settings exposes listener state/errors, granted shortcuts, model preparation, and microphone behavior. Settings, Modes, and History share a window; the click-through recording/processing indicator avoids focus. Closing the window leaves dictation running. | Reuse state visibility and recovery actions in Tauri. Hex's Rune UI is not a reason to replace Tauri. History does not establish Feder's retained audio, distinct attempts, Corrections, or crash-recovery contract. |
 
 Sources: [replacements](https://github.com/anomalyco/hex/blob/dev/src/text_replacements.rs),
 [mode ordering and History draft](https://github.com/anomalyco/hex/blob/dev/src/dictation_modes.rs),
@@ -37,16 +37,16 @@ replacements run. Do not assume every advertised processing control is enabled.
 A consequential failure-path limit appears in Linux `DictationOutput::deliver`:
 it rejects empty processed output, then attempts paste before recording History.
 A paste error returns before that History write. This is not a sufficient model
-for Dipper's durable Journal fallback. Hex's clipboard fallback is useful, but
+for Feder's durable Journal fallback. Hex's clipboard fallback is useful, but
 cannot replace retained results. Source:
 [Linux delivery](https://github.com/anomalyco/hex/blob/dev/src/linux_dictation.rs).
 
 Hex snapshots processing settings before potentially slow inference so a settings
 write need not wait for cleanup. Its default processing deadline is 30 seconds,
-which alone could consume Dipper's entire accepted end-to-end ceiling. Copy the
+which alone could consume Feder's entire accepted end-to-end ceiling. Copy the
 bounded-stage principle, not that budget. Hex's listener retains a transcriber
 and can prepare a replacement model on a worker thread. This trades faster reuse
-for resident memory and possible temporary model overlap. Dipper's accepted
+for resident memory and possible temporary model overlap. Feder's accepted
 load-on-hold, exit-after-job policy remains unchanged. Hex can release the
 microphone while idle, at the cost of opening it at the shortcut and losing
 pre-roll. Vulkan inference can fall back to CPU, but the graphical window still
@@ -146,16 +146,16 @@ First portal paste asks permission to control the keyboard and saves a restore
 token. Shortcut requests can conflict or retain an older KDE assignment; inspect
 the granted binding in Settings. Upstream says Wayland uses the Global mode
 because it cannot identify the focused application. That does not replace
-Dipper's separate KWin target contract. Source:
+Feder's separate KWin target contract. Source:
 [Wayland requirements](https://github.com/anomalyco/hex/blob/dev/docs/linux.md).
 
 ## Models and practical inspection
 
 Download a compatible Hex model before offline dictation. Explicitly select
-Whisper large-v3-turbo and Auto for a relevant Dipper comparison; an English
+Whisper large-v3-turbo and Auto for a relevant Feder comparison; an English
 system can otherwise default to Parakeet Unified English. Hex's pinned Turbo
 artifact is `whisper-large-v3-turbo-Q8_0.gguf`, 886,381,824 bytes, from
-`handy-computer/whisper-large-v3-turbo-gguf`. Dipper's existing Whisper model file
+`handy-computer/whisper-large-v3-turbo-gguf`. Feder's existing Whisper model file
 is not proven compatible with Hex's transcribe.cpp format. Allow additional disk
 space and working RAM beyond the model file. Initial model setup needs Hugging
 Face and its download CDN; ordinary local dictation does not need OpenCode.
@@ -178,13 +178,13 @@ Inspect these scenarios in a later authorized trial:
    insertion. Check clipboard restoration and manual clipboard fallback too.
 5. Measure cold preparation, repeat dictation, idle memory, GPU/CPU inference,
    microphone release, and shutdown. Hex's warm resident model and different
-   runtime require separate accounting from Dipper's per-job worker.
+   runtime require separate accounting from Feder's per-job worker.
 
 Upstream documents clipboard restoration after 500 ms where supported, with a
 32 MiB/one-second snapshot bound and protection against overwriting a newer copy.
 A slow target may receive the restored clipboard instead of the transcript.
 These are useful failure cases to inspect, not a restoration policy selected for
-Dipper. Source: [Linux paste behavior](https://github.com/anomalyco/hex/blob/dev/docs/linux.md).
+Feder. Source: [Linux paste behavior](https://github.com/anomalyco/hex/blob/dev/docs/linux.md).
 
 Verification for this report was limited to source inspection, read-only host
 commands, repository diff checks, and local documentation-link checks. No build,

@@ -9,7 +9,7 @@ struct Receiver {
     sender: String,
     done: Mutex<Option<oneshot::Sender<bool>>>,
 }
-#[zbus::interface(name = "org.dipper.QuickPlacement", spawn = false)]
+#[zbus::interface(name = "org.feder.QuickPlacement", spawn = false)]
 impl Receiver {
     fn report(&self, placed: bool, #[zbus(header)] header: Header<'_>) -> zbus::fdo::Result<()> {
         if header.sender().map(|s| s.as_str()) != Some(self.sender.as_str()) {
@@ -39,7 +39,7 @@ pub async fn place(x: f64, y: f64, cancel: CancellationToken) -> Result<()> {
         connection
             .object_server()
             .at(
-                "/org/dipper/QuickPlacement",
+                "/org/feder/QuickPlacement",
                 Receiver {
                     sender,
                     done: Mutex::new(Some(done)),
@@ -67,7 +67,7 @@ pub async fn place(x: f64, y: f64, cancel: CancellationToken) -> Result<()> {
         .replace("__PID__", &std::process::id().to_string())
         .replace("__SERVICE__", &service)
         .replace("__POINT__", &serde_json::to_string(&hint)?);
-    let name = format!("org.dipper.QuickPlacement.{}", uuid::Uuid::new_v4());
+    let name = format!("org.feder.QuickPlacement.{}", uuid::Uuid::new_v4());
     let path =
         std::path::PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").context("runtime directory")?)
             .join(format!("{name}.js"));

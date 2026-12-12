@@ -6,7 +6,7 @@ var finished = false;
 function finish(placed) {
   if (finished) return;
   finished = true;
-  callDBus(service, "/org/dipper/QuickPlacement", "org.dipper.QuickPlacement", "Report", placed);
+  callDBus(service, "/org/feder/QuickPlacement", "org.feder.QuickPlacement", "Report", placed);
 }
 function place() {
   var windows = workspace.stackingOrder;

@@ -5,12 +5,12 @@ import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from dipperbench.common import read_json, write_json
-from dipperbench.datasets import nyra_text, split_for
-from dipperbench.evaluate import evaluate
-from dipperbench.metrics import score
-from dipperbench.optimize import select_pools
-from dipperbench.publish import build, public_runs
+from federbench.common import read_json, write_json
+from federbench.datasets import nyra_text, split_for
+from federbench.evaluate import evaluate
+from federbench.metrics import score
+from federbench.optimize import select_pools
+from federbench.publish import build, public_runs
 
 
 class BenchmarkTest(unittest.TestCase):
@@ -33,9 +33,9 @@ class BenchmarkTest(unittest.TestCase):
     def test_exposed_content_reserved_even_when_quota_is_full(self):
         import pyarrow as pa
         import pyarrow.parquet as pq
-        import dipperbench.datasets as datasets
-        from dipperbench.common import digest
-        from dipperbench.metrics import normalize
+        import federbench.datasets as datasets
+        from federbench.common import digest
+        from federbench.metrics import normalize
         from unittest.mock import patch
         secret = next(f"previously inspected {i}" for i in range(100) if int(digest(normalize(f"previously inspected {i}"))[:8], 16) % 10 >= 8)
         rows = [{"input": f"seen row {i}", "output": f"seen row {i}"} for i in range(29)]

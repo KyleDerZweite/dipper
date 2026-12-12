@@ -3,7 +3,7 @@
 This is the research snapshot recorded on 2026-10-13, moved from the initial README. It has not been revalidated during the documentation split. Candidates and dependencies remain proposals. References to a complete journal concern the comprehensive retention use case; the current product direction makes retention configurable.
 
 The owner subsequently chose an independent app in
-[ADR-0001](adr/0001-own-dipper-app.md). Desktop candidates below are historical
+[Decisions](decisions.md). Desktop candidates below are historical
 research and sources of implementation ideas, not selected app foundations.
 
 The research dated 2026-10-13 suggests these candidates for a workstation pilot:
@@ -54,7 +54,7 @@ through RADV Vulkan. Speech performance and KDE insertion remain unmeasured.
 
 ## Background and ownership
 
-This repository owns Dipper's product development, setup, architecture, code,
+This repository owns Feder's product development, setup, architecture, code,
 and delivery records. Fleet retains the earlier research and workstation records.
 The following background links use Kyle's local checkout layout and are not available through this public repository:
 
@@ -67,7 +67,7 @@ The following background links use Kyle's local checkout layout and are not avai
 The [React Native and Rust comparison](toolchain-research.md) owns the
 2026-10-13 desktop/mobile, OTA, resource-use, and codebase-maintenance findings.
 It reflects the accepted Whisper live baseline and Qwen exclusion while
-preserving the historical experiment. The subsequent [ADR-0002](adr/0002-rust-core-tauri-desktop.md) records the owner
+preserving the historical experiment. The subsequent [Decisions](decisions.md) records the owner
 accepting Rust core and Tauri desktop; mobile UI remains deferred.
 
 The [model-lifetime investigation](model-lifetime.md) separates existing

@@ -2,7 +2,7 @@
 (() => {
   const appWindow = window.__TAURI__?.window.getCurrentWindow();
   const controls = ["window-minimize", "window-maximize", "window-close"];
-  const report = (error) => window.dispatchEvent(new CustomEvent("dipper-window-error", {
+  const report = (error) => window.dispatchEvent(new CustomEvent("feder-window-error", {
     detail: `Window action failed: ${String(error)}. Try again.`,
   }));
   if (!appWindow) {

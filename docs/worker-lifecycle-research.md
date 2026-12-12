@@ -3,14 +3,14 @@
 Research date: 2026-10-13. Source inspection only. This report proposes the detailed worker contract for the accepted Rust core,
 Tauri 2 desktop, and Whisper large-v3 through whisper.cpp/Vulkan on the RX 7700S. It does not make the first slice Ready. The
 inspected whisper.cpp revision is `0c7be696371069e0baa2515ed7aa08d5a5473aa6`. The inspected Tokio pages display 1.53.3 and tokio-util pages display
-0.7.20 on this date. Links use verified latest-documentation URLs; neither version is a selected Dipper dependency.
+0.7.20 on this date. Links use verified latest-documentation URLs; neither version is a selected Feder dependency.
 
 Use one small native worker per job. Start preparation at hold, keep capture independent, send finalized audio after release, and
 exit after the result. Recommend immediate supervisor cancellation with explicit reaping, a single-job protocol, and insertion
 permission owned by Dictation. Reject additional holds while a job remains active, as the owner endorsed. No idle grace, streaming
 recognition, queued dictation, or intentionally resident model is proposed here. The accepted directions and existing timing limits
-belong to [app design](app-design.md), [model lifetime](model-lifetime.md), [ADR-0002](adr/0002-rust-core-tauri-desktop.md), and
-[ADR-0003](adr/0003-journal-storage.md).
+belong to [app design](app-design.md), [model lifetime](model-lifetime.md), [Decisions](decisions.md), and
+[Decisions](decisions.md).
 
 ## What the pinned runtime supports
 

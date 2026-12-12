@@ -1,5 +1,5 @@
 // The same travelling, mirrored curves as the native recording pill.
-window.DipperWaveform = (root) => {
+window.FederWaveform = (root) => {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");

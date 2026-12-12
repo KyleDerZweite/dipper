@@ -75,7 +75,7 @@ also requires completed GPU work and release of bound-resource references.
 | --- | --- | --- |
 | Load on hold, unload after every job | No intentionally resident recognition worker | Repeated initialization and transfers; unverified recording/load overlap |
 | Bounded idle grace | Keep the model until an idle deadline | Reuse during bursts, temporary resource occupancy, additional deadline/cancellation behavior |
-| Always resident | Keep the model while Dipper runs | Avoid repeated loading, continuous model resource occupancy |
+| Always resident | Keep the model while Feder runs | Avoid repeated loading, continuous model resource occupancy |
 
 Always resident conflicts with the owner's stated preference. A bounded grace
 period may later be configurable, but the evidence supports no fixed duration.

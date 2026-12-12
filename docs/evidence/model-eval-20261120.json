@@ -28,7 +28,7 @@
       "runtime": "transcribe.cpp v0.4.2"
     }
   },
-  "native_dipper_worker_recovery_verification": {
+  "native_feder_worker_recovery_verification": {
     "clip_category": "failed_recovery",
     "audio_bytes": 8994908,
     "wav_sha256_preserved": true,

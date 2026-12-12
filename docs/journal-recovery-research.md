@@ -10,7 +10,7 @@ The numerical crash-loss limit remains an owner decision. These recommendations 
 
 ## Scope and evidence
 
-The accepted foundation is Rust with Tauri 2 on Fedora KDE Wayland. [App design](app-design.md), [Journal requirements](journal.md), and [ADR-0003](adr/0003-journal-storage.md) require separate SQLite metadata and lossless audio, durable recording identities, distinct recognition attempts, and preserved interrupted data.
+The accepted foundation is Rust with Tauri 2 on Fedora KDE Wayland. [App design](app-design.md), [Journal requirements](journal.md), and [Decisions](decisions.md) require separate SQLite metadata and lossless audio, durable recording identities, distinct recognition attempts, and preserved interrupted data.
 The accepted pilot rejects new recordings when storage is insufficient, preserves existing records, and never automatically purges them. The first slice delivers raw transcription to T3 with comprehensive retention. Search, replay UI, consistent export, cleanup, and the reduced-retention comparison belong to later slices.
 The reduced configuration must retain text and explicit corrections without durable audio or detailed diagnostic logs. Its exact text artifacts and transient collection behavior remain open and do not block the comprehensive raw chain.
 
@@ -43,7 +43,7 @@ Pinned v0.18.2 source instead prefers PipeWire when its feature is enabled and i
 Select and report the intended host rather than infer routing from `default_host()`. [CPAL README](https://github.com/RustAudio/cpal), [v0.18.2 host selection](https://github.com/RustAudio/cpal/blob/v0.18.2/src/platform/mod.rs)
 
 The PipeWire implementation's `default_input_device()` represents a symbolic default route. Its default-route monitor permits rerouting.
-Concrete node devices set `target.object` and do not watch default changes; their IDs use the node name. Creating a stream from the symbolic default is therefore insufficient for Dipper's fixed-device contract. A native adapter must resolve the current default to a concrete node before starting capture. [CPAL PipeWire host](https://github.com/RustAudio/cpal/blob/v0.18.2/src/host/pipewire/mod.rs), [CPAL PipeWire devices](https://github.com/RustAudio/cpal/blob/v0.18.2/src/host/pipewire/device.rs)
+Concrete node devices set `target.object` and do not watch default changes; their IDs use the node name. Creating a stream from the symbolic default is therefore insufficient for Feder's fixed-device contract. A native adapter must resolve the current default to a concrete node before starting capture. [CPAL PipeWire host](https://github.com/RustAudio/cpal/blob/v0.18.2/src/host/pipewire/mod.rs), [CPAL PipeWire devices](https://github.com/RustAudio/cpal/blob/v0.18.2/src/host/pipewire/device.rs)
 
 Pinning also needs session-manager behavior. PipeWire documents `node.dont-reconnect`, `node.dont-fallback`, and `node.dont-move` alongside `target.object`.
 WirePlumber can otherwise reconnect or move a stream. The inspected CPAL device properties do not set these restrictions. Prefer a narrow native PipeWire adapter that can enforce them, or establish equivalent behavior before selecting CPAL for this contract. Preserve upstream packages unchanged. [PipeWire properties](https://docs.pipewire.org/page_man_pipewire-props_7.html), [WirePlumber linking policy](https://pipewire.pages.freedesktop.org/wireplumber/policies/linking.html)
@@ -54,7 +54,7 @@ Their presence in the API does not prove delivery on Kyle's actual backend. Reco
 ## WAV first, FLAC after evidence
 
 WAV stores an explicit format and audio data in RIFF chunks whose headers include lengths. Interrupted recording can leave those lengths stale.
-Do not assume a fixed 44-byte header: valid writers can emit additional chunks. Persist the actual data offset and format needed to interpret Dipper's own output. [Microsoft RIFF description](https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-)
+Do not assume a fixed 44-byte header: valid writers can emit additional chunks. Persist the actual data offset and format needed to interpret Feder's own output. [Microsoft RIFF description](https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-)
 
 Hound 3.5.1 documents `flush()` as updating the WAV header and flushing its writer while allowing capture to continue.
 Its `finalize()` reports errors that the destructor cannot report. These operations do not establish power-loss durability; explicitly synchronize the underlying file afterward.
@@ -62,7 +62,7 @@ Use exclusive file creation instead of its convenience `create()` method, which 
 
 WAV avoids compression CPU during capture and makes sample storage size predictable. This is a design inference, not a benchmark.
 Preserve all negotiated capture samples, channels, and rate. If capture supplies `f32`, retain floating-point WAV rather than silently quantize to 16-bit integer audio.
-Losslessness refers to the negotiated stream delivered to Dipper. PipeWire can convert audio before delivery, so this does not promise bit equality with the microphone ADC or bypass system resampling. Record the delivered format and known upstream conversion separately. [PipeWire stream conversion](https://docs.pipewire.org/page_streams.html)
+Losslessness refers to the negotiated stream delivered to Feder. PipeWire can convert audio before delivery, so this does not promise bit equality with the microphone ADC or bypass system resampling. Record the delivered format and known upstream conversion separately. [PipeWire stream conversion](https://docs.pipewire.org/page_streams.html)
 Model input can be resampled or normalized separately; record that transformation and keep the original capture distinct.
 Confirm writer support for every accepted sample format and reject an unsupported format before claiming recording readiness.
 
@@ -77,7 +77,7 @@ SQLite WAL lets readers coexist with a writer, but still permits only one writer
 Its automatic checkpoint normally starts around 1000 pages and can make the triggering commit slower. Keep reader transactions short and measure commit/checkpoint latency before adding custom checkpoint scheduling. [SQLite WAL](https://www.sqlite.org/wal.html)
 
 Use `synchronous=FULL` for acknowledged metadata lifecycle transitions. In WAL mode it adds a WAL sync at commit.
-`NORMAL` can lose recently committed transactions after OS crash or power loss even though WAL remains consistent. A WAL checkpoint is not the same operation as Dipper's audio checkpoint.
+`NORMAL` can lose recently committed transactions after OS crash or power loss even though WAL remains consistent. A WAL checkpoint is not the same operation as Feder's audio checkpoint.
 Do not select `NORMAL` merely because it is faster without accepting its durability tradeoff. Set connection-specific settings explicitly and verify them. [SQLite synchronous settings](https://www.sqlite.org/pragma.html#pragma_synchronous)
 
 Proposed comprehensive capture sequence:
@@ -137,7 +137,7 @@ Further logging can fail too. Display a short in-memory error and do not claim t
 
 Keep the Journal and recordings outside Git in a user data directory; diagnostic state belongs in a user state directory. Use user-only directories and files, including SQLite sidecars and logs.
 Do not use a cache directory for retained recordings or the runtime directory for crash recovery; the latter does not survive reboot/logout.
-XDG specifies these location classes, but does not enforce permissions on Dipper's data directory. [XDG base directories](https://specifications.freedesktop.org/basedir/latest/)
+XDG specifies these location classes, but does not enforce permissions on Feder's data directory. [XDG base directories](https://specifications.freedesktop.org/basedir/latest/)
 Proposed initial modes are `0700` for private directories and `0600` for files. Create them with restrictive permissions from the start and use application-generated relative paths.
 
 ## Calculated growth and measurements
@@ -167,7 +167,7 @@ used SQLite 3.50.2, WAL, `synchronous=FULL`, and small synthetic mono 48 kHz
 floating-point PCM files. No microphone, model, existing Journal, or private
 recording was accessed. The first run used `/tmp`, which is tmpfs; the relevant
 follow-up used private disposable files under the user state directory on
-Btrfs, matching the filesystem class of the existing Dipper data location.
+Btrfs, matching the filesystem class of the existing Feder data location.
 
 The fixture committed an unfinished identity, wrote and synchronized an audio
 checkpoint of 4800 frames, committed that checkpoint, appended another 2400
@@ -188,7 +188,7 @@ database with `max_page_count`, received a real `SQLITE_FULL`, rolled back,
 and verified that the prior recording rows remained intact. This was not a
 full filesystem or a production Journal test.
 
-Commands were `python3 /tmp/dipper-storage-order-test.py` and
+Commands were `python3 /tmp/feder-storage-order-test.py` and
 `findmnt -T <test/data location> -no FSTYPE`. Own disposable files were removed;
 no existing process was stopped or restarted. The two Btrfs audio sync samples
 were 0.853 and 0.830 ms; metadata commit samples were 0.943 and 0.944 ms.

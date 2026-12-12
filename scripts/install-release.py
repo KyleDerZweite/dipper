@@ -16,7 +16,7 @@ import uuid
 
 def atomic(path, data, mode=0o600):
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name('.dipper-' + uuid.uuid4().hex)
+    temporary = path.with_name('.feder-' + uuid.uuid4().hex)
     try:
         with temporary.open('xb') as output:
             os.chmod(temporary, mode)
@@ -39,7 +39,7 @@ def sync_directory(path):
 
 def link(path, target):
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name('.dipper-' + uuid.uuid4().hex)
+    temporary = path.with_name('.feder-' + uuid.uuid4().hex)
     try:
         temporary.symlink_to(target)
         os.replace(temporary, path)
@@ -119,8 +119,8 @@ def verify(bundle):
     for row in manifest['files']:
         if 'link' in row and str(Path(row['path']).parent / row['link']) not in expected:
             raise ValueError('Library link target is unlisted')
-    app_binary = 'feder' if manifest.get('product_name') == 'Feder' else 'dipper'
-    for required in [app_binary, 'dipper-worker', 'dipper-clipboard', 'launch', 'install.py', 'logo.png', 'WHISPER-LICENSE', 'runtime/build/bin/libwhisper.so', 'runtime/build/bin/libwhisper.so.1', 'runtime/build/bin/libggml.so.0', 'runtime/build/bin/libggml-base.so.0', 'runtime/build/bin/libggml-cpu.so.0', 'runtime/build/bin/libggml-vulkan.so.0']:
+    app_binary = 'feder' if manifest.get('product_name') == 'Feder' else 'feder'
+    for required in [app_binary, 'feder-worker', 'feder-clipboard', 'launch', 'install.py', 'logo.png', 'WHISPER-LICENSE', 'runtime/build/bin/libwhisper.so', 'runtime/build/bin/libwhisper.so.1', 'runtime/build/bin/libggml.so.0', 'runtime/build/bin/libggml-base.so.0', 'runtime/build/bin/libggml-cpu.so.0', 'runtime/build/bin/libggml-vulkan.so.0']:
         if required not in expected:
             raise ValueError(f'Release is incomplete: {required}')
     return manifest
@@ -177,9 +177,9 @@ def activate(args):
                 if stage.exists():
                     shutil.rmtree(stage)
     settings = args.data_dir / 'settings.json'
-    entries = [args.applications_dir / name for name in ['io.github.KyleDerZweite.dipper.desktop', 'dipper.desktop']]
+    entries = [args.applications_dir / name for name in ['io.github.KyleDerZweite.feder.desktop', 'feder.desktop']]
     # KWin can look up the icon by the Wayland app ID before reading the launcher.
-    icon_id = 'io.github.KyleDerZweite.dipper'
+    icon_id = 'io.github.KyleDerZweite.feder'
     icon = args.applications_dir.parent / 'icons/hicolor/512x512/apps' / (icon_id + '.png')
     executable = args.bin_dir / 'feder'
     paths = [settings, *entries, executable, previous, current]
@@ -205,7 +205,7 @@ def activate(args):
         launch = str(current / 'launch')
         quoted = launch.replace('\\', '\\\\').replace('"', '\\"').replace('`', '\\`').replace('$', '\\$')
         # Releases before the rebrand have no product name in their manifest.
-        name = 'Feder' if metadata.get('product_name') == 'Feder' else 'Dipper'
+        name = 'Feder' if metadata.get('product_name') == 'Feder' else 'Feder'
         if manage_icon:
             link(icon, current / 'logo.png')
         icon_value = icon_id if manage_icon else desktop_string(current / 'logo.png')
@@ -233,7 +233,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('bundle', nargs='?', type=Path, default=Path(__file__).resolve().parent)
     parser.add_argument('--prefix', type=Path, default=home / '.local/opt/feder')
-    parser.add_argument('--data-dir', type=Path, default=Path(os.environ['DIPPER_DATA_DIR']) if 'DIPPER_DATA_DIR' in os.environ else Path(os.environ.get('XDG_DATA_HOME', home / '.local/share')) / 'dipper/app')
+    parser.add_argument('--data-dir', type=Path, default=Path(os.environ['FEDER_DATA_DIR']) if 'FEDER_DATA_DIR' in os.environ else Path(os.environ.get('XDG_DATA_HOME', home / '.local/share')) / 'feder/app')
     parser.add_argument('--applications-dir', type=Path, default=Path(os.environ.get('XDG_DATA_HOME', home / '.local/share')) / 'applications')
     parser.add_argument('--bin-dir', type=Path, default=home / '.local/bin')
     parser.add_argument('--rollback', action='store_true')
@@ -246,7 +246,7 @@ def main():
     runtime = os.environ.get('XDG_RUNTIME_DIR')
     if not runtime or not Path(runtime).is_absolute():
         parser.error('XDG_RUNTIME_DIR is unavailable')
-    lock = Path(runtime) / 'dipper-app.lock'
+    lock = Path(runtime) / 'feder-app.lock'
     os.umask(0o077)
     with lock.open('a+b') as stream:
         try:

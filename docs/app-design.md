@@ -10,8 +10,8 @@ compatible with this foundation. Historical T3-specific contracts below record
 the first slice and must not be treated as a current app allowlist requirement.
 The [preparation plan](preparation.md) records the accepted permission to start
 app work from provisional evidence. Issue #4 owns foundation and module design;
-issue #5 owns implementation breakdown. The owner selected an independent app in [ADR-0001](adr/0001-own-dipper-app.md);
-Rust core and Tauri desktop are accepted in [ADR-0002](adr/0002-rust-core-tauri-desktop.md).
+issue #5 owns implementation breakdown. The owner selected an independent app in [Decisions](decisions.md);
+Rust core and Tauri desktop are accepted in [Decisions](decisions.md).
 The implementation contract below consolidates accepted scope and technical choices. Independent Worker, Capture/Journal, and Desktop reviews found no remaining contract blockers. The useful raw implementation and dated integration evidence are recorded in the
 [development guide](development.md). Full-pilot acceptance remains separate.
 
@@ -53,7 +53,7 @@ capture and voice-to-T3 delivery rather than shipping capture-only first.
 Light cleanup and spoken self-corrections remain pilot requirements for the
 following slice; raw output is not final pilot acceptance.
 
-Dipper runs as a background/tray app. During recording, a small bottom-center
+Feder runs as a background/tray app. During recording, a small bottom-center
 Wayland layer surface mirrors the microphone level shown in the main window
 and Quick Panel. It requests no keyboard input and has an empty input region.
 The compositor chooses the output. The surface disappears when recording ends.
@@ -64,7 +64,7 @@ goal to evaluate KDE integration, shortcut configuration, status feedback,
 theme behavior, and focus handling. It does not replace the accepted Rust/Tauri
 foundation or select a new UI toolkit.
 
-By default, Dipper uses the system's default input device. It must list available
+By default, Feder uses the system's default input device. It must list available
 input devices and allow an explicit choice. Resolve the system default at each recording start and keep that input fixed
 for the recording. A changed default applies to the next recording. If the
 active device disappears, stop with a failure outcome, preserve available audio,
@@ -85,7 +85,7 @@ Use a Rust core and Tauri 2 desktop shell. Keep core behavior behind interfaces
 that do not depend on Tauri or desktop controls. Mobile UI and the frontend
 framework remain deferred choices. The reviewed first-slice contract below defines insertion verification and Journal
 responsibilities. SQLite with separate
-lossless audio and interrupted-recording recovery are accepted in ADR-0003. Long-term update requirements include both
+lossless audio and interrupted-recording recovery are accepted in Decisions. Long-term update requirements include both
 desktop whole-app delivery without manual downloads and compatible mobile
 UI/JS updates without a new store release. Native-code changes and model-weight
 updates require separate versioning and delivery; update implementation is not
@@ -94,7 +94,7 @@ added to the first raw-chain slice by this requirement. The first-slice implemen
 ## Accepted persistence and initial insertion
 
 Use SQLite for journal metadata and separate lossless audio files, as recorded
-in [ADR-0003](adr/0003-journal-storage.md). Write audio during capture and preserve
+in [Decisions](decisions.md). Write audio during capture and preserve
 available data on interruption. Recovery marks unfinished recordings as
 interrupted and performs no automatic insertion after restart. The reviewed contract below defines the initial schema, RF64 audio, and commit
 checkpoints. Numerical crash-loss bounds remain unmeasured.
@@ -233,7 +233,7 @@ checks and dependency directions still govern readiness.
 
 The [React Native and Rust comparison](toolchain-research.md) records primary
 sources, update mechanisms, platform constraints, and performance evidence gaps.
-The owner accepted its Rust-core/Tauri-desktop recommendation in ADR-0002.
+The owner accepted its Rust-core/Tauri-desktop recommendation in Decisions.
 Mobile UI remains deferred; no new hybrid dependency is selected.
 
 ## First-slice integration research
@@ -441,7 +441,7 @@ capture, reaps the worker, joins readers, and settles Journal outcomes.
 
 ### Desktop interaction and delivery
 
-A stable Dipper desktop identity owns its GlobalShortcuts session and Hold
+A stable Feder desktop identity owns its GlobalShortcuts session and Hold
 action. Register before portal use and subscribe before binding. Configure
 permissions before dictation, verify effective binding, and expose setup errors.
 Use F2 as the initial configurable preferred key without remapping the keyboard.
@@ -459,8 +459,8 @@ It reports the active window UUID and PID and watches activation and window
 removal. Authenticate its DBus sender against KWin's current unique owner.
 Capture the intended T3 identity at admission. Observed departure, disappearance,
 observer failure, or cancellation permanently revokes this dictation's permit.
-Returning does not rearm it. Stop unloads only Dipper's script and unregisters
-only Dipper's own portal resources; never start or stop unrelated scripts/apps.
+Returning does not rearm it. Stop unloads only Feder's script and unregisters
+only Feder's own portal resources; never start or stop unrelated scripts/apps.
 
 At admission and dispatch, check the original KWin window plus the unique,
 focused, editable, non-defunct T3 Tiptap/ProseMirror composer through AT-SPI.
@@ -515,7 +515,7 @@ acceptance or deployment.
 ## Desktop interface polish contract, 2026-10-14
 
 The owner requested a consistent app interface with a sidebar and the existing
-Dipper logo. `ui/index.html` owns one shell and three local views: Dictation,
+Feder logo. `ui/index.html` owns one shell and three local views: Dictation,
 Journal, and Settings. `ui/styles.css` owns neutral dark/light tokens, spacing,
 control geometry, and responsive sidebar behavior. `ui/app.js` owns local view
 navigation; `ui/window.js` owns app window controls and host window state. Existing Tauri commands
@@ -543,11 +543,11 @@ Reference workflows: [Handy documentation](https://handy.computer/docs) and
 [history](https://handy.computer/docs/history) informed shortcut-first operation,
 explicit transcript Copy, and device/paste recovery. Handy was not installed;
 its full native journey was unavailable. The existing T3 interface provided an
-installed reference for a quiet sidebar. Dipper keeps its own retention contract.
+installed reference for a quiet sidebar. Feder keeps its own retention contract.
 
 Native branding uses a cached 32 px logo with a recording/processing/error badge
-and textual tray status. GTK's Wayland window identifies itself as `dipper` on
-this host, so the development host creates a hidden `dipper.desktop` alias in
+and textual tray status. GTK's Wayland window identifies itself as `feder` on
+this host, so the development host creates a hidden `feder.desktop` alias in
 addition to its portal identifier. Existing installed or edited entries are
 preserved. Recognized generated entries and brand assets use synchronized atomic
 replacement. The frontend uses a symlink to canonical `Logo.png`; the actual
@@ -570,7 +570,7 @@ move, edge resize, close/reopen from tray, keyboard operation, themes and narrow
 geometry. Browser fixtures exercise presentation and errors only. Moving/resizing
 is a host interaction; it does not mutate Dictation or steal focus elsewhere.
 
-Owner revision: Dipper uses dark appearance only. Remove the appearance switcher,
+Owner revision: Feder uses dark appearance only. Remove the appearance switcher,
 Light/System tokens and persistence owner. `ui/styles.css` is the single fixed
 palette for content and app-owned window chrome. This supersedes the earlier
 three-mode polish requirement. Existing retained recordings/settings and window
@@ -589,7 +589,7 @@ preview and Copy for main and quick views. No unsupported feature controls.
 
 The desktop host owns a lazy, frameless quick window. Left tray activation toggles
 it; Escape, Close, and observed focus loss dismiss it. A small right-click menu
-keeps Open Dipper, Cancel and Quit available. Use tray-icon 0.25.1's existing KSNI
+keeps Open Feder, Cancel and Quit available. Use tray-icon 0.25.1's existing KSNI
 backend to receive Linux activation through Tauri, preserving menu callbacks and
 status updates. Scope quick-window capabilities separately. Opening/focusing
 windows remains forbidden while Dictation is busy, and completion never opens one.
@@ -599,7 +599,7 @@ to established host behavior.
 
 KDE tray activation supplies placement hints, but Wayland GTK cannot position a
 normal window globally. A small desktop-shell placement helper may position only
-Dipper's quick window, identified by owned PID and exact title, near the active
+Feder's quick window, identified by owned PID and exact title, near the active
 tray output using KWin. It owns its temporary script lifecycle and never changes
 another window or the target-observer contract. If placement is unavailable, the
 compositor-selected quick window remains dismissible. This is a KDE integration,
@@ -706,7 +706,7 @@ and cleanup execution belong to later slices.
 
 ## Compact window header, 2026-10-15
 
-Kyle requested removal of the duplicate Dipper label and empty top bar. The
+Kyle requested removal of the duplicate Feder label and empty top bar. The
 sidebar keeps the single brand. Main-window controls share the existing page
 header with the draggable view title and status. At widths of 520 CSS pixels
 or less, status and Cancel use a second row to keep window controls accessible.

@@ -7,20 +7,20 @@ One useful PR remains the delivery model. UI redesign and model changes are sepa
 
 ## Outcome and accepted scope
 
-Focus the intended input, hold the configured key, dictate and release. Dipper
+Focus the intended input, hold the configured key, dictate and release. Feder
 publishes the transcript and dispatches Ctrl+V to the original normal external
 window. The target application handles the Paste in its currently focused control.
 Accessibility availability, editor roles, frame states and application names no
 longer gate insertion. No new setting or alternate insertion mode is needed.
 
-Kyle stays in the intended field throughout the dictation. Dipper does not prove
+Kyle stays in the intended field throughout the dictation. Feder does not prove
 field identity, editability, password status or read-only status. A password field
 can receive text; a read-only control may ignore Paste. Missing field focus may
-produce no insertion or application-specific behavior. Dipper dispatches Ctrl+V only and never sends Enter or retries uncertain delivery. This is intentionally window
+produce no insertion or application-specific behavior. Feder dispatches Ctrl+V only and never sends Enter or retries uncertain delivery. This is intentionally window
 validation, not field validation or universal application compatibility.
 
 Keep the original-window guard. Reserve a normal external KWin window with a
-nonempty window/application identity and valid PID. Reject Dipper itself. An
+nonempty window/application identity and valid PID. Reject Feder itself. An
 observed departure permanently revokes that job, including departure and return.
 Invalid identity, observer failure, session loss, cancellation, shutdown and stale
 results continue to suppress automatic insertion. Do not follow focus to another

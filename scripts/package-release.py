@@ -26,7 +26,7 @@ def main():
     if subprocess.check_output(['git', 'status', '--porcelain']).strip():
         raise SystemExit('Commit the source before packaging a traceable release.')
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
-    whisper = Path(os.environ.get('DIPPER_WHISPER_DIR', str(Path.home() / '.local/share/dipper/prototype-tools/whisper.cpp')))
+    whisper = Path(os.environ.get('FEDER_WHISPER_DIR', str(Path.home() / '.local/share/feder/prototype-tools/whisper.cpp')))
     actual = subprocess.check_output(['git', '-C', str(whisper), 'rev-parse', 'HEAD'], text=True).strip()
     if actual != PIN or subprocess.check_output(['git', '-C', str(whisper), 'status', '--porcelain']).strip():
         raise SystemExit('Whisper source must be clean at the pinned revision.')
@@ -36,7 +36,7 @@ def main():
     # Rebuild every shipped native target and all three Rust binaries together.
     # A desktop-only build must never stamp stale helpers as this release.
     subprocess.run(['cmake', '--build', str(whisper / 'build'), '--target', 'whisper', '--parallel', '2'], check=True)
-    environment = {**os.environ, 'DIPPER_WHISPER_DIR': str(whisper)}
+    environment = {**os.environ, 'FEDER_WHISPER_DIR': str(whisper)}
     subprocess.run([str(ROOT / 'scripts/build.sh'), '--release'], env=environment, check=True)
     if subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() != revision or subprocess.check_output(['git', 'status', '--porcelain']).strip():
         raise SystemExit('Source changed during the build; commit and package again.')
@@ -51,10 +51,10 @@ def main():
     dest.mkdir(parents=True)
     try:
         expected = f'Feder {version} ({revision})'
-        if subprocess.check_output([str(release / 'dipper'), '--version'], text=True).strip() != expected:
+        if subprocess.check_output([str(release / 'feder'), '--version'], text=True).strip() != expected:
             raise RuntimeError('App binary revision does not match source; rebuild first.')
-        for name in ['dipper', 'dipper-worker', 'dipper-clipboard']:
-            shutil.copy2(release / name, dest / ('feder' if name == 'dipper' else name))
+        for name in ['feder', 'feder-worker', 'feder-clipboard']:
+            shutil.copy2(release / name, dest / ('feder' if name == 'feder' else name))
         libdir = dest / 'runtime/build/bin'
         libdir.mkdir(parents=True)
         for name in LIBS:

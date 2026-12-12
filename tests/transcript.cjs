@@ -8,7 +8,7 @@ test('Copy retains the displayed Journal identity during a newer preview update'
   const window={};vm.runInNewContext(fs.readFileSync('ui/transcript.js','utf8'),{window,document});
   let finish;
   const calls=[];
-  const view=window.DipperTranscript.mount({append(){}},(name,args)=>{calls.push({name,args});return new Promise(resolve=>{finish=resolve})},()=>{});
+  const view=window.FederTranscript.mount({append(){}},(name,args)=>{calls.push({name,args});return new Promise(resolve=>{finish=resolve})},()=>{});
   const old={id:'old',raw_text:'First transcript',processed_text:'Edited transcript',state:'Insertion suppressed'};
   view.update([old]);
   assert.ok(elements.some(el=>el.textContent==='Edited transcript'));

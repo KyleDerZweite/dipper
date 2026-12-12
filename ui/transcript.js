@@ -1,5 +1,5 @@
 /* Shared latest-transcript card for the main Dictation view and tray Quick Panel. */
-window.DipperTranscript = {
+window.FederTranscript = {
   mount(root, invoke, feedback, variant = "full") {
     const header = document.createElement("div");
     header.className = "last-header";

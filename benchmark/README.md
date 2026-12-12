@@ -1,7 +1,7 @@
-# Dipper benchmark
+# Feder benchmark
 
 This directory evaluates speech recognition, text cleanup and their composition
-without changing Dipper's live model, Journal or insertion behavior.
+without changing Feder's live model, Journal or insertion behavior.
 
 ## Contract
 
@@ -30,7 +30,7 @@ with the run. WER is one metric; numeric/negation changes, invalid output and
 truncation remain visible. A lower WER does not establish semantic safety.
 
 Raw datasets, audio and full local results stay in ignored `data/` and `runs/`.
-The GitHub Pages artifact contains only reviewed aggregate records. Unknown
+The benchmark site artifact contains only reviewed aggregate records. Unknown
 licenses are recorded; source examples with unknown rights are never published.
 No provider credentials are needed for the default local experiment.
 
@@ -47,11 +47,11 @@ From the repository root:
 source scripts/dev-env.sh
 uv sync --project benchmark --locked
 cd benchmark
-HF_HUB_DISABLE_XET=1 uv run --locked python -m dipperbench download nyra sotto fleurs
-uv run --locked python -m dipperbench prepare --per-split 40
-uv run --locked python -m dipperbench import-journal \
-  --database "$HOME/.local/share/dipper/app/journal.sqlite3" \
-  --audio-root "$HOME/.local/share/dipper/app"
+HF_HUB_DISABLE_XET=1 uv run --locked python -m federbench download nyra sotto fleurs
+uv run --locked python -m federbench prepare --per-split 40
+uv run --locked python -m federbench import-journal \
+  --database "$HOME/.local/share/feder/app/journal.sqlite3" \
+  --audio-root "$HOME/.local/share/feder/app"
 ```
 
 The source capture downloads every Nyra and Sotto parquet shard, plus every
@@ -73,7 +73,7 @@ To score private recordings, create a separate local JSON annotation file:
 [{"id":"journal-RECORDING_ID","literal_reference":"What was actually spoken.","intended_reference":"The intended inserted wording.","reviewed_by":"Kyle","reviewed_at":"2026-10-30"}]
 ```
 
-Attach it with `python -m dipperbench attach-references --samples data/journal.json
+Attach it with `python -m federbench attach-references --samples data/journal.json
 --references data/references.json --output data/journal-reviewed.json`. This
 writes a new manifest and preserves the imported source. Confirmed private text
 still cannot enter the public publisher.
@@ -90,10 +90,10 @@ In a terminal with `scripts/dev-env.sh` sourced, configure and start the local
 text server. Keep it running for cleanup and SkillOpt jobs:
 
 ```sh
-export DIPPER_BENCH_MODELS="$HOME/.local/share/dipper/model-comparison/lfm3"
-export DIPPER_BENCH_LLAMA="$DIPPER_BENCH_MODELS/llama-b11960"
-"$DIPPER_BENCH_LLAMA/llama-server" \
-  -m "$DIPPER_BENCH_MODELS/text-Q4_K_M.gguf" --alias lfm3-text \
+export FEDER_BENCH_MODELS="$HOME/.local/share/feder/model-comparison/lfm3"
+export FEDER_BENCH_LLAMA="$FEDER_BENCH_MODELS/llama-b11960"
+"$FEDER_BENCH_LLAMA/llama-server" \
+  -m "$FEDER_BENCH_MODELS/text-Q4_K_M.gguf" --alias lfm3-text \
   --host 127.0.0.1 --port 18743 --device Vulkan1 -ngl 99 -t 8 \
   -c 16384 -np 1 --reasoning off --temp 0 --top-k 50 --repeat-penalty 1.1
 ```
@@ -101,17 +101,17 @@ export DIPPER_BENCH_LLAMA="$DIPPER_BENCH_MODELS/llama-b11960"
 Run cleanup comparisons, or the sequential ASR and chain matrix, from `benchmark/`:
 
 ```sh
-uv run --locked python -m dipperbench run-suite \
+uv run --locked python -m federbench run-suite \
   --config configs/mini.example.json --output runs/text-test-new
-uv run --locked python -m dipperbench run-suite \
+uv run --locked python -m federbench run-suite \
   --config configs/audio-mini.example.json --output runs/audio-test-new
-uv run --locked python -m dipperbench optimize \
+uv run --locked python -m federbench optimize \
   --config configs/skillopt-local.json --rounds 3 --limit 8 \
   --output runs/skillopt-new
 ```
 
-The Audio matrix also needs `DIPPER_WHISPER_DIR`, `DIPPER_BENCH_MODELS` and
-`DIPPER_BENCH_LLAMA` in its shell. `scripts/dev-env.sh` supplies the Whisper
+The Audio matrix also needs `FEDER_WHISPER_DIR`, `FEDER_BENCH_MODELS` and
+`FEDER_BENCH_LLAMA` in its shell. `scripts/dev-env.sh` supplies the Whisper
 location on the pilot workstation. Select the actual GPU for other machines
 with `device` for LFM3 Audio or `gpu_device` for Whisper before comparing timings.
 
@@ -134,7 +134,7 @@ Review meaning changes and flag counts before adopting a prompt. Numbers and
 negation flags are review hints, not semantic judges, and legitimate spoken
 self-corrections can trigger them.
 
-For one model or a private inspection, use `python -m dipperbench eval --help`.
+For one model or a private inspection, use `python -m federbench eval --help`.
 Use `--samples data/journal.json --dataset journal --split inspection` for
 unconfirmed recordings. Chains require an earlier ASR run through `--upstream`;
 IDs and complete sample fingerprints must match. Upstream failures remain
@@ -164,7 +164,7 @@ unknown-license Nyra text and all private outputs outside the site.
 Build an inspectable site from local raw runs:
 
 ```sh
-uv run --locked python -m dipperbench build-site \
+uv run --locked python -m federbench build-site \
   runs/text-test-new/nyra-identity/run.json \
   runs/text-test-new/nyra-seed/run.json \
   --output runs/site-new
@@ -174,7 +174,7 @@ Review the generated `results.json` before copying it to `results/latest.json`
 for versioned publication. Rebuild the committed public results with:
 
 ```sh
-uv run --locked python -m dipperbench build-site \
+uv run --locked python -m federbench build-site \
   --approved-results results/latest.json --output runs/site
 ```
 
@@ -184,17 +184,15 @@ dataset/language and split filters, WER/CER/exact-match/latency charts, and
 inspectable prompts, configuration and limitations. All assets are local.
 
 `Benchmark checks` tests and builds pull requests without downloading datasets
-or calling models. `Publish benchmark Pages` is a separate manual workflow,
-which checks and publishes the committed aggregate artifact after GitHub Pages
-is configured to use GitHub Actions. It never uploads `data/` or raw `runs/`.
-The workflow has not been dispatched by this implementation.
+or calling models. The generated site is uploaded as a workflow artifact only;
+there is no GitHub Pages deployment. The workflow never uploads `data/` or raw
+`runs/`.
 
 ## Checks
 
 ```sh
 uv run --locked python -m unittest discover -s tests -v
 node --check site/app.js
-BENCHMARK_CHROMIUM=/path/to/chromium node tests/site.mjs
 ```
 
 The browser check uses real Chromium and synthetic public fixtures. It covers

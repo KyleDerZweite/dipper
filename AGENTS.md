@@ -1,4 +1,4 @@
-# Dipper agent instructions
+# Feder agent instructions
 
 Read `README.md` for the project overview and documentation map. Read the linked product, journal, research, or preparation document relevant to the task. Proposals in the README do not establish accepted implementation scope.
 
@@ -16,4 +16,4 @@ Use the five standard triage states. Read `docs/agents/triage-labels.md` before 
 
 ### Domain docs
 
-Use a single-context layout with root `GLOSSARY.md` and `docs/adr/`. Read `docs/agents/domain.md` before exploring or changing domain behavior.
+Use a single-context layout with root `GLOSSARY.md` and `docs/decisions.md`. Read `docs/agents/domain.md` before exploring or changing domain behavior.

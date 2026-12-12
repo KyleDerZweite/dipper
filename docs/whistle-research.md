@@ -1,6 +1,6 @@
 # Whistle source research
 
-Verified on 2026-10-25 against Dipper commit
+Verified on 2026-10-25 against Feder commit
 `641b99e36c4f8bbb25b86a272d023e49b525497e`. The working tree was clean before
 this report. The source inspection below is separate from the local replay
 comparison recorded at the end of this report.
@@ -8,7 +8,7 @@ comparison recorded at the end of this report.
 Whistle has a publicly downloadable model and Linux x86_64 runtime artifacts.
 The exposed interfaces support German and English, automatic language selection
 and keyword biasing. These facts justify an isolated comparison, but establish
-neither mixed-language accuracy nor performance on Dipper's Fedora target.
+neither mixed-language accuracy nor performance on Feder's Fedora target.
 
 ## Artifacts and licenses
 
@@ -64,7 +64,7 @@ The [`CLI parser`](https://github.com/cactus-compute/needle/blob/b4fc11b04f18528
 exposes a file-based comparison path without microphone capture:
 
 ```sh
-needle whistle playground clip.wav --weights /path/to/whistle.cact --language de --keywords "Dipper,Vulkan" --word-timestamps
+needle whistle playground clip.wav --weights /path/to/whistle.cact --language de --keywords "Feder,Vulkan" --word-timestamps
 ```
 
 Omit `--language de` for automatic selection. This command is source-verified,
@@ -80,7 +80,7 @@ An absent language passes NULL for detection; `language="de"` forces German.
 The wrapper joins keyword lists with newlines and passes UTF-8 phrases to the
 native decoder. The Python CLI accepts comma-separated phrases. No bias strength
 parameter appears in these transcription interfaces. This guides recognition;
-it is not Dipper's text replacement or a confirmed correction.
+it is not Feder's text replacement or a confirmed correction.
 
 The announcement describes Aho-Corasick phrase biasing during beam search and
 language prediction through a language token. That algorithm is a vendor claim,
@@ -108,7 +108,7 @@ with literal references, including keyword bias enabled and disabled.
   honors `NEEDLE_TELEMETRY=0`; offline evaluation must also account for Hub fetches.
   This does not establish that the standalone native runner sends telemetry.
 - `needle whistle compare` forces English for both Whistle and Whisper in the
-  inspected wrapper. It is unsuitable unchanged for Dipper's German/Auto test.
+  inspected wrapper. It is unsuitable unchanged for Feder's German/Auto test.
   The announcement's 11.1 ms first-token figure uses 10 seconds of audio on an
   Apple M4 Pro. It is neither fresh-process latency nor Fedora performance.
 
@@ -151,7 +151,7 @@ fetches and wrapper telemetry during inference. No system package installation
 or app settings change is needed.
 
 Private recordings, transcripts, snapshot, exact commands, scripts, timings and
-artifact hashes live at `~/.local/state/dipper/verification/whistle-20261025`.
+artifact hashes live at `~/.local/state/feder/verification/whistle-20261025`.
 `comparison.html` provides local audio playback and all three outputs per clip;
 `results.json`, `inventory.json`, `manifest.json`, `provenance.json` and
 `input-verification.json` retain the evidence. Source recordings are read-only;

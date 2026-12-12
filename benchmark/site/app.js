@@ -170,7 +170,7 @@ for (const key of [...filterKeys, 'metric']) $(key).addEventListener('change', r
 $('reset').addEventListener('click', () => { filterKeys.forEach((key) => { $(key).value = ''; }); render(); });
 $('retry').addEventListener('click', load);
 let theme = 'dark';
-try { const saved = localStorage.getItem('dipper-bench-theme'); if (['system', 'dark', 'light'].includes(saved)) theme = saved; } catch { /* Storage may be disabled. Theme still works for this visit. */ }
+try { const saved = localStorage.getItem('feder-bench-theme'); if (['system', 'dark', 'light'].includes(saved)) theme = saved; } catch { /* Storage may be disabled. Theme still works for this visit. */ }
 function setTheme() {
   if (theme === 'system') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
@@ -182,6 +182,6 @@ setTheme();
 $('theme').addEventListener('click', () => {
   theme = { system: 'dark', dark: 'light', light: 'system' }[theme];
   setTheme();
-  try { localStorage.setItem('dipper-bench-theme', theme); } catch { /* Keep the theme in memory when storage is unavailable. */ }
+  try { localStorage.setItem('feder-bench-theme', theme); } catch { /* Keep the theme in memory when storage is unavailable. */ }
 });
 load();

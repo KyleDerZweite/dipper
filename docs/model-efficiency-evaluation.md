@@ -1,6 +1,6 @@
 # Whisper Quantization, Parakeet Ultra, and Language Router Evaluation (2026-11-20)
 
-This note summarizes the empirical model efficiency evaluation conducted on the target Fedora KDE Wayland host (`AMD Radeon RX 7700S (RADV NAVI33)` via Vulkan1, 8 CPU threads) and explains why Dipper integrates quantized `whisper.cpp` Turbo profiles (`LargeV3TurboQ8_0` and `LargeV3TurboQ5_0`) while rejecting a multi-model Language Router architecture and deferring a separate `transcribe.cpp` / Parakeet runtime.
+This note summarizes the empirical model efficiency evaluation conducted on the target Fedora KDE Wayland host (`AMD Radeon RX 7700S (RADV NAVI33)` via Vulkan1, 8 CPU threads) and explains why Feder integrates quantized `whisper.cpp` Turbo profiles (`LargeV3TurboQ8_0` and `LargeV3TurboQ5_0`) while rejecting a multi-model Language Router architecture and deferring a separate `transcribe.cpp` / Parakeet runtime.
 
 See the sanitized machine-readable evidence in [model-eval-20261120.json](evidence/model-eval-20261120.json).
 
@@ -22,9 +22,9 @@ See the sanitized machine-readable evidence in [model-eval-20261120.json](eviden
 | `parakeet-ultra-Q8_0` (`gguf`) | `transcribe.cpp v0.4.2` Vulkan | 740,363,168 B (740 MB) | 693 / 769 / 787 ms | 1.065 / 1.406 / 3.426 s | 171.4 / 174.8 / 196.6 MB | 7/48, 5/45 (**12/93**, 12.90%) |
 | `parakeet-ultra-Q8_0` (`gguf`) | `transcribe.cpp v0.4.2` CPU | 740,363,168 B (740 MB) | 574 / 588 / 630 ms | 1.153 / 2.576 / 10.511 s | 1213.4 / 1308.0 / 1716.0 MB | 7/48, 5/45 (**12/93**, 12.90%) |
 
-### Direct `dipper-worker` Verification on `C03` (46.85 s Recovery Clip)
+### Direct `feder-worker` Verification on `C03` (46.85 s Recovery Clip)
 
-Running the pinned `dipper-worker` / `native_job` binary sequentially on `AMD Radeon RX 7700S` (`Vulkan1`) produced **bit-for-bit identical transcripts** (`884` bytes) while leaving the original RF64 file SHA-256 unchanged:
+Running the pinned `feder-worker` / `native_job` binary sequentially on `AMD Radeon RX 7700S` (`Vulkan1`) produced **bit-for-bit identical transcripts** (`884` bytes) while leaving the original RF64 file SHA-256 unchanged:
 
 - `large_v3_turbo` (`F16`): `preparation_ms = 3503`, `inference_ms = 2368`, `wall_ms = 6037`
 - `large_v3_turbo_q8_0` (`Q8_0`): `preparation_ms = 2279` (**-35% cold-load time**), `inference_ms = 2557`, `wall_ms = 4961` (**-18% total wall time**)
@@ -33,15 +33,15 @@ Running the pinned `dipper-worker` / `native_job` binary sequentially on `AMD Ra
 
 ### 1. Recommend `Whisper large-v3-turbo Q8_0` (plus `Q5_0` as compact option)
 
-- **Efficiency win without quality loss**: `Q8_0` reduces model weight size by **46%** (`874 MB` vs `1.62 GB`), cuts median cold-load latency by **45%** (`823 ms` vs `1500 ms`), lowers peak host RSS by **30%**, and improved end-to-end wall time by ~`0.5 s` median (`1.08 s` faster on the 47 s `dipper-worker` test) with virtually indistinguishable transcripts relative to F16 across all 13 clips.
+- **Efficiency win without quality loss**: `Q8_0` reduces model weight size by **46%** (`874 MB` vs `1.62 GB`), cuts median cold-load latency by **45%** (`823 ms` vs `1500 ms`), lowers peak host RSS by **30%**, and improved end-to-end wall time by ~`0.5 s` median (`1.08 s` faster on the 47 s `feder-worker` test) with virtually indistinguishable transcripts relative to F16 across all 13 clips.
 - **Backward compatibility**: `Settings::defaults` keeps `LargeV3Turbo` so existing installs without a Q8_0 file continue working uninterrupted, while Settings presents `Whisper large-v3-turbo Q8_0` as `"Recommended · Efficient"` and `Q5_0` as `"Compact"`. Both load cleanly in the existing pinned `whisper.cpp` worker with strict `expected_ftype` verification (`F16=1`, `Q8_0=7`, `Q5_0=8`).
 
 ### 2. Why a Language Router + Monolingual Experts Is Rejected
 
-A language-ID router dispatching to separate English and German expert models is a **worse architecture** for Dipper's actual workload and latency model:
+A language-ID router dispatching to separate English and German expert models is a **worse architecture** for Feder's actual workload and latency model:
 
 1. **Intra-sentence code-switching**: 10 of 11 inspected live German/English clips mix German grammar with English technical terms (`PR`, `Sub-Agents`, `Build`, `Daily Logins`, `Mockups`) or switch languages mid-recording. Monolingual experts corrupt embedded foreign technical vocabulary.
-2. **Incompatible with Hold-overlap preparation**: Dipper starts preparing the recognition worker while the user holds the shortcut key, before audio finishes. Routing based on spoken audio either delays model loading until after Hold release (eliminating Hold-overlap gains) or requires holding two models in VRAM simultaneously (negating memory efficiency).
+2. **Incompatible with Hold-overlap preparation**: Feder starts preparing the recognition worker while the user holds the shortcut key, before audio finishes. Routing based on spoken audio either delays model loading until after Hold release (eliminating Hold-overlap gains) or requires holding two models in VRAM simultaneously (negating memory efficiency).
 3. A single compact multilingual model (`Whisper large-v3-turbo Q8_0`) handles both languages and code-switching in one Vulkan allocation that cleanly frees VRAM between dictations.
 
 ### 3. Why `parakeet-ultra` (`transcribe.cpp`) Is Documented as Follow-Up Work

@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/dipper-preview.png" alt="Feder desktop app showing dictation status, latest transcript, and setup readiness" width="840">
+  <img src="docs/assets/feder-preview.png" alt="Feder desktop app showing dictation status, latest transcript, and setup readiness" width="840">
 </p>
 
 ## What it does
