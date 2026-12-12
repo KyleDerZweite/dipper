@@ -97,10 +97,8 @@ impl AppPaths {
                 .replace('\r', "\\r")
         };
         let icon_name = escape_icon(&icon);
-        // Pre-rename entries used the dipper desktop ID, Name=Dipper, and the
-        // dipper/branding icon. Recognize those exact generated forms so they
-        // can be upgraded; installed or user-edited entries stay untouched.
-        let legacy_icon_name = escape_icon(&data_home.join("dipper/branding/logo.png"));
+        // Upgrade only our exact previous development entry. Installed or
+        // user-edited entries remain owned by their installer/user.
         let make_entry = |name: &str, icon: Option<&str>| {
             let mut entry = format!(
                 "[Desktop Entry]\nType=Application\nName={name}\nComment=Local voice dictation\nExec=\"{escaped}\"\nNoDisplay=true\nTerminal=false\nCategories=Utility;\n"
@@ -110,18 +108,9 @@ impl AppPaths {
             }
             entry
         };
-        let dipper_plain = make_entry("Dipper", None);
-        let dipper_branded = make_entry("Dipper", Some(&legacy_icon_name));
-        let feder_dipper_branded = make_entry("Feder", Some(&legacy_icon_name));
         let feder_plain = make_entry("Feder", None);
         let branded = make_entry("Feder", Some(&icon_name));
-        let recognized = [
-            &dipper_plain,
-            &dipper_branded,
-            &feder_dipper_branded,
-            &feder_plain,
-            &branded,
-        ];
+        let recognized = [&feder_plain, &branded];
         let previous = if path.exists() {
             Some(fs::read_to_string(&path)?)
         } else {
@@ -140,39 +129,14 @@ impl AppPaths {
         if previous.as_deref() != Some(&branded) {
             atomic_write(&path, branded.as_bytes())?;
         }
-        let old_path = applications.join("io.github.KyleDerZweite.dipper.desktop");
-        if old_path.exists()
-            && fs::read_to_string(&old_path)
-                .is_ok_and(|content| recognized.iter().any(|entry| entry.as_str() == content))
-        {
-            let _ = fs::remove_file(&old_path);
-        }
         // Keep the executable-name alias for older GTK sessions and pinned
         // launchers. New Wayland windows use the full desktop ID above.
         let alias = applications.join("feder.desktop");
         if !alias.exists()
-            || fs::read_to_string(&alias).is_ok_and(|entry| {
-                [
-                    &dipper_plain,
-                    &dipper_branded,
-                    &feder_dipper_branded,
-                    &feder_plain,
-                ]
-                .iter()
-                .any(|known| **known == entry)
-            })
+            || fs::read_to_string(&alias)
+                .is_ok_and(|entry| [&feder_plain].iter().any(|known| **known == entry))
         {
             atomic_write(&alias, branded.as_bytes())?;
-        }
-        let old_alias = applications.join("dipper.desktop");
-        if old_alias.exists()
-            && fs::read_to_string(&old_alias).is_ok_and(|entry| {
-                [&dipper_plain, &dipper_branded, &feder_dipper_branded]
-                    .iter()
-                    .any(|known| **known == entry)
-            })
-        {
-            let _ = fs::remove_file(&old_alias);
         }
         Ok(())
     }
@@ -186,30 +150,19 @@ impl AppPaths {
     }
 }
 
-// Pre-rename installs used DIPPER_* variables and a dipper/app directory.
-// Keep reading both until the local data has been moved to feder/; the
-// current feder/app location wins whenever it exists.
 fn app_storage_dir(
     home: &std::path::Path,
     suffix: &str,
     xdg_var: &str,
     fallback_base: &str,
 ) -> PathBuf {
-    if let Some(value) =
-        env::var_os(format!("FEDER_{suffix}")).or_else(|| env::var_os(format!("DIPPER_{suffix}")))
-    {
+    if let Some(value) = env::var_os(format!("FEDER_{suffix}")) {
         return PathBuf::from(value);
     }
-    let base = env::var_os(xdg_var)
+    env::var_os(xdg_var)
         .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(fallback_base));
-    let current = base.join("feder/app");
-    let legacy = base.join("dipper/app");
-    if !current.exists() && legacy.exists() {
-        legacy
-    } else {
-        current
-    }
+        .unwrap_or_else(|| home.join(fallback_base))
+        .join("feder/app")
 }
 
 fn atomic_write(path: &std::path::Path, bytes: &[u8]) -> Result<()> {

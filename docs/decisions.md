@@ -32,12 +32,3 @@ acknowledged only after the audio is synced and its metadata committed; a
 hard crash may still lose an unsynchronized tail. When storage is
 insufficient, new recordings are rejected and existing data is preserved —
 nothing is purged automatically.
-
-## Pre-rename storage locations (transition)
-
-Feder's canonical locations use the `feder` name (`~/.local/share/feder`,
-`~/.local/state/feder`, `FEDER_*` environment variables, and the
-`io.github.KyleDerZweite.feder` desktop ID). Until local data has been moved,
-the app still reads the pre-rename `DIPPER_*` variables and `dipper/app`
-directories when no `feder/app` exists, and it upgrades exact pre-rename
-desktop entries. Remove these fallbacks once the move is done.
