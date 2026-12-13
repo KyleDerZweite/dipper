@@ -331,15 +331,15 @@
 
                 <div id="cleanup-panel-ollama" class="field" hidden>
                   <label for="cleanup-ollama-url">Ollama base URL</label>
-                  <input id="cleanup-ollama-url" value="http://127.0.0.1:11434" spellcheck="false" placeholder="http://127.0.0.1:11434">
-                  <div class="field-label" style="margin-top:8px;">
+                  <input id="cleanup-ollama-url" spellcheck="false" placeholder="127.0.0.1:11434">
+                  <div class="field-label">
                     <label for="cleanup-ollama-model">Ollama model</label>
                     <button id="cleanup-ollama-refresh" type="button" class="text-button">Refresh models</button>
                   </div>
                   <select id="cleanup-ollama-model">
                     <option value="">Select a local Ollama model…</option>
                   </select>
-                  <label for="cleanup-ollama-contract" style="margin-top:8px;">Prompt contract</label>
+                  <label for="cleanup-ollama-contract">Prompt contract</label>
                   <select id="cleanup-ollama-contract">
                     <option value="standard_chat">Standard cleanup prompt (Qwen3.5, Llama, etc.)</option>
                     <option value="federfine_json">federfine JSON line contract</option>
@@ -349,7 +349,7 @@
                 <div id="cleanup-panel-custom-gguf" class="field" hidden>
                   <label for="cleanup-custom-path">Custom GGUF model path</label>
                   <input id="cleanup-custom-path" class="path-input" spellcheck="false" placeholder="/path/to/model.gguf">
-                  <label for="cleanup-custom-contract" style="margin-top:8px;">Prompt contract</label>
+                  <label for="cleanup-custom-contract">Prompt contract</label>
                   <select id="cleanup-custom-contract">
                     <option value="federfine_json">federfine JSON line contract</option>
                     <option value="standard_chat">Standard cleanup prompt</option>
@@ -358,10 +358,10 @@
 
                 <div id="cleanup-panel-openai" class="field" hidden>
                   <label for="cleanup-openai-url">Base URL</label>
-                  <input id="cleanup-openai-url" spellcheck="false" placeholder="http://127.0.0.1:8080/v1">
-                  <label for="cleanup-openai-model" style="margin-top:8px;">Model name</label>
+                  <input id="cleanup-openai-url" spellcheck="false" placeholder="127.0.0.1:8080/v1">
+                  <label for="cleanup-openai-model">Model name</label>
                   <input id="cleanup-openai-model" spellcheck="false" placeholder="gpt-4o-mini">
-                  <label for="cleanup-openai-key-env" style="margin-top:8px;">API key environment variable (optional)</label>
+                  <label for="cleanup-openai-key-env">API key environment variable (optional)</label>
                   <input id="cleanup-openai-key-env" spellcheck="false" placeholder="OPENAI_API_KEY">
                   <p class="field-help">Secrets are never saved to <span class="mono-inline">settings.json</span>; enter only the environment variable name.</p>
                 </div>
