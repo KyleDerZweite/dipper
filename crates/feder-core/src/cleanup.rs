@@ -509,6 +509,14 @@ pub struct CleanupRuntime {
     llama_server: Mutex<Option<RunningLlamaServer>>,
 }
 
+struct LlamaServerTarget<'a> {
+    provider_kind: CleanupProviderKind,
+    runtime_bin: &'a Path,
+    model_path: &'a Path,
+    model_label: String,
+    version: Option<String>,
+}
+
 impl CleanupRuntime {
     pub fn new(data_dir: PathBuf) -> Self {
         Self {
@@ -614,17 +622,15 @@ impl CleanupRuntime {
 
     async fn run_llama_server_cleanup(
         &self,
-        provider_kind: CleanupProviderKind,
-        runtime_bin: &Path,
-        model_path: &Path,
-        model_label: String,
-        version: Option<String>,
+        target: LlamaServerTarget<'_>,
         req: &CleanupRequest,
         timeout: Duration,
         cancel: CancellationToken,
     ) -> Result<CleanupResult> {
         let started = Instant::now();
-        let port = self.ensure_llama_server(runtime_bin, model_path).await?;
+        let port = self
+            .ensure_llama_server(target.runtime_bin, target.model_path)
+            .await?;
         let client = build_http_client(timeout)?;
         let n_predict = max_predict_tokens(&req.raw_text);
 
@@ -716,9 +722,9 @@ impl CleanupRuntime {
 
         Ok(CleanupResult {
             text,
-            provider: provider_kind,
-            model: model_label,
-            version,
+            provider: target.provider_kind,
+            model: target.model_label,
+            version: target.version,
             elapsed_ms: started.elapsed().as_millis().min(u64::MAX as u128) as u64,
         })
     }
@@ -813,11 +819,13 @@ impl CleanupRuntime {
                         contract: PromptContract::FederfineJson,
                     };
                     self.run_llama_server_cleanup(
-                        CleanupProviderKind::ManagedFederfine,
-                        &bin,
-                        &model_path,
-                        format!("federfine-0.8b-{}", settings.managed.variant),
-                        version,
+                        LlamaServerTarget {
+                            provider_kind: CleanupProviderKind::ManagedFederfine,
+                            runtime_bin: &bin,
+                            model_path: &model_path,
+                            model_label: format!("federfine-0.8b-{}", settings.managed.variant),
+                            version,
+                        },
                         &req,
                         timeout,
                         cancel.clone(),
@@ -857,11 +865,13 @@ impl CleanupRuntime {
                         contract: settings.custom_gguf.contract,
                     };
                     self.run_llama_server_cleanup(
-                        CleanupProviderKind::CustomGguf,
-                        &bin,
-                        model_path,
-                        label,
-                        None,
+                        LlamaServerTarget {
+                            provider_kind: CleanupProviderKind::CustomGguf,
+                            runtime_bin: &bin,
+                            model_path,
+                            model_label: label,
+                            version: None,
+                        },
                         &req,
                         timeout,
                         cancel.clone(),

@@ -70,9 +70,11 @@ fn cleanup_settings_defaults_and_validation() {
 async fn cleanup_runtime_reports_missing_managed_model_without_panicking() {
     let store = tempfile::tempdir().unwrap();
     let runtime = CleanupRuntime::new(store.path().to_path_buf());
-    let mut settings = CleanupSettings::default();
-    settings.enabled = true;
-    settings.provider = CleanupProviderKind::ManagedFederfine;
+    let settings = CleanupSettings {
+        enabled: true,
+        provider: CleanupProviderKind::ManagedFederfine,
+        ..Default::default()
+    };
 
     let health = runtime.health_check(&settings).await;
     assert!(health.is_err());
