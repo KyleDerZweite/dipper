@@ -174,6 +174,152 @@ pub async fn check_update(
     })
 }
 
+pub fn llama_runtime_dir(data_dir: &Path) -> std::path::PathBuf {
+    data_dir.join("runtime/llama")
+}
+
+pub fn llama_server_installed(data_dir: &Path) -> bool {
+    if llama_runtime_dir(data_dir).join("llama-server").is_file()
+        || data_dir.join("runtime/bin/llama-server").is_file()
+    {
+        return true;
+    }
+    if let Ok(path_var) = std::env::var("PATH") {
+        for dir in std::env::split_paths(&path_var) {
+            if dir.join("llama-server").is_file() {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Downloads and extracts the official `ggml-org/llama.cpp` Linux x64 CPU runtime
+/// (`llama-server` + shared libs) into `data_dir/runtime/llama/` if not already present.
+pub async fn ensure_llama_runtime(data_dir: &Path) -> Result<std::path::PathBuf, String> {
+    let target_dir = llama_runtime_dir(data_dir);
+    let target_bin = target_dir.join("llama-server");
+    if target_bin.is_file() {
+        return Ok(target_bin);
+    }
+
+    #[derive(Deserialize)]
+    struct GhRelease {
+        assets: Vec<GhAsset>,
+    }
+    #[derive(Deserialize)]
+    struct GhAsset {
+        name: String,
+        browser_download_url: String,
+    }
+
+    let client = reqwest::Client::builder()
+        .user_agent("Feder/0.1.1")
+        .timeout(std::time::Duration::from_secs(180))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let releases: Vec<GhRelease> = client
+        .get("https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10")
+        .send()
+        .await
+        .map_err(|e| format!("Failed to reach GitHub for llama.cpp runtime: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("GitHub llama.cpp releases error: {e}"))?
+        .json()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let asset = releases
+        .into_iter()
+        .flat_map(|r| r.assets)
+        .find(|a| a.name.starts_with("llama-") && a.name.ends_with("-bin-ubuntu-x64.tar.gz"))
+        .ok_or_else(|| "No Linux x64 llama.cpp runtime archive found on GitHub.".to_string())?;
+
+    std::fs::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
+    let archive_path = target_dir.join(".llama-runtime.tar.gz.part");
+    let staging_dir = target_dir.join(".staging");
+    let _ = std::fs::remove_dir_all(&staging_dir);
+    std::fs::create_dir_all(&staging_dir).map_err(|e| e.to_string())?;
+
+    let download_res: Result<(), String> = (async {
+        use tokio::io::AsyncWriteExt;
+        let mut resp = client
+            .get(&asset.browser_download_url)
+            .send()
+            .await
+            .map_err(|e| format!("Failed to download llama.cpp runtime: {e}"))?
+            .error_for_status()
+            .map_err(|e| format!("llama.cpp runtime download error: {e}"))?;
+        let mut file = tokio::fs::File::create(&archive_path)
+            .await
+            .map_err(|e| e.to_string())?;
+        while let Some(chunk) = resp
+            .chunk()
+            .await
+            .map_err(|e| format!("llama.cpp runtime download interrupted: {e}"))?
+        {
+            file.write_all(&chunk).await.map_err(|e| e.to_string())?;
+        }
+        file.sync_all().await.map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await;
+
+    if let Err(err) = download_res {
+        let _ = std::fs::remove_file(&archive_path);
+        let _ = std::fs::remove_dir_all(&staging_dir);
+        return Err(err);
+    }
+
+    let status = tokio::process::Command::new("tar")
+        .arg("-xzf")
+        .arg(&archive_path)
+        .arg("-C")
+        .arg(&staging_dir)
+        .status()
+        .await
+        .map_err(|e| format!("Failed to run tar: {e}"))?;
+    let _ = std::fs::remove_file(&archive_path);
+    if !status.success() {
+        let _ = std::fs::remove_dir_all(&staging_dir);
+        return Err("Failed to extract llama.cpp runtime archive.".into());
+    }
+
+    // Locate extracted directory containing `llama-server` and move its contents into `target_dir`.
+    let mut source_dir = None;
+    if staging_dir.join("llama-server").is_file() {
+        source_dir = Some(staging_dir.clone());
+    } else if let Ok(entries) = std::fs::read_dir(&staging_dir) {
+        for entry in entries.flatten() {
+            let candidate = entry.path();
+            if candidate.join("llama-server").is_file() {
+                source_dir = Some(candidate);
+                break;
+            }
+        }
+    }
+    let Some(src) = source_dir else {
+        let _ = std::fs::remove_dir_all(&staging_dir);
+        return Err("Extracted llama.cpp archive did not contain llama-server.".into());
+    };
+
+    for entry in std::fs::read_dir(&src)
+        .map_err(|e| e.to_string())?
+        .flatten()
+    {
+        let dest = target_dir.join(entry.file_name());
+        let _ = std::fs::remove_file(&dest);
+        let _ = std::fs::remove_dir_all(&dest);
+        std::fs::rename(entry.path(), &dest).map_err(|e| e.to_string())?;
+    }
+    let _ = std::fs::remove_dir_all(&staging_dir);
+
+    if !target_bin.is_file() {
+        return Err("llama-server binary missing after extraction.".into());
+    }
+    Ok(target_bin)
+}
+
 pub async fn download_latest(
     app: &tauri::AppHandle,
     data_dir: &Path,
@@ -302,6 +448,9 @@ async fn download_latest_inner(
     let manifest_bytes = serde_json::to_vec_pretty(&manifest).map_err(|e| e.to_string())?;
     std::fs::write(managed_manifest_path(data_dir, variant), manifest_bytes)
         .map_err(|e| e.to_string())?;
+    if !llama_server_installed(data_dir) {
+        ensure_llama_runtime(data_dir).await?;
+    }
     let _ = app.emit(
         "cleanup-model-download-progress",
         serde_json::json!({
