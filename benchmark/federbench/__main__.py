@@ -41,6 +41,11 @@ def main():
     suite = commands.add_parser("run-suite")
     suite.add_argument("--config", type=Path, required=True)
     suite.add_argument("--output", type=Path, required=True)
+    cleanup_data = commands.add_parser("make-cleanup-data")
+    cleanup_data.add_argument("--seed-file", type=Path, default=Path(__file__).with_name("cleanup_seed.jsonl"))
+    cleanup_data.add_argument("--out", type=Path, required=True)
+    cleanup_data.add_argument("--variants", type=int, default=4)
+    cleanup_data.add_argument("--seed", type=int, default=20261212)
     publish = commands.add_parser("build-site")
     publish.add_argument("runs", nargs="*", type=Path)
     publish.add_argument("--approved-results", type=Path)
@@ -77,6 +82,13 @@ def main():
     elif args.command == "run-suite":
         from .suite import run_suite
         run_suite(args.config, args.output)
+    elif args.command == "make-cleanup-data":
+        from .cleanup_data import generate_pairs, load_seed, write_pairs
+        if args.variants < 1:
+            parser.error("variants must be positive")
+        pairs = generate_pairs(load_seed(args.seed_file), variants=args.variants, seed=args.seed)
+        write_pairs(pairs, args.out)
+        print(f"Wrote {len(pairs)} cleanup pairs to {args.out}")
     else:
         from .publish import build
         build(args.runs, args.output, args.approved_results)

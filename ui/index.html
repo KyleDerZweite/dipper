@@ -275,6 +275,13 @@
                   <label for="model">Model file</label>
                   <input id="model" class="path-input" required pattern="/.*" spellcheck="false" placeholder="/path/to/ggml-large-v3-turbo-q8_0.bin" aria-describedby="model-help">
                   <p id="model-help" class="field-help">GGML binary file matching the selected model profile above.</p>
+                  <div class="model-download-row">
+                    <button id="download-model" type="button" class="secondary-button">Download selected model</button>
+                    <button id="cancel-model-download" type="button" class="text-button" hidden>Cancel download</button>
+                    <span id="model-download-status" class="field-help" role="status"></span>
+                  </div>
+                  <progress id="model-download-progress" class="model-download-progress" max="1000" value="0" hidden></progress>
+                  <p class="field-help">No model is bundled with Feder. Downloads go to <span class="mono-inline">~/.local/share/feder/models</span> and are verified by size (and checksum when the source provides one). For custom models, download a file from Hugging Face yourself and enter its path above.</p>
                 </div>
                 <div class="field field-last">
                   <label for="runtime">Runtime library directory</label>

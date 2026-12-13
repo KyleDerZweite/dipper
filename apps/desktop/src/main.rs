@@ -30,6 +30,7 @@ use tauri::{
 
 struct AppState {
     _session_lock: std::fs::File,
+    models_dir: PathBuf,
     dictation: Arc<Dictation>,
     desktop: Option<Arc<DesktopAdapter>>,
     desktop_error: Option<String>,
@@ -105,6 +106,197 @@ fn save_settings(state: State<'_, AppState>, settings: Settings) -> Result<(), S
         .save_settings(settings)
         .map_err(|e| e.to_string())
 }
+#[derive(Clone, Serialize)]
+struct ModelDownload {
+    profile: &'static str,
+    file_name: &'static str,
+    size_bytes: u64,
+}
+
+#[derive(Serialize)]
+struct ModelDownloadInfo {
+    profile: String,
+    file_name: String,
+    size_bytes: u64,
+    downloaded: bool,
+    path: String,
+}
+
+static DOWNLOADING: AtomicBool = AtomicBool::new(false);
+static DOWNLOAD_CANCELLED: AtomicBool = AtomicBool::new(false);
+
+// Default models are fetched on demand from the official whisper.cpp
+// Hugging Face repository; releases ship without any model file.
+const MODEL_CATALOG: &[ModelDownload] = &[
+    ModelDownload {
+        profile: "large_v3_turbo_q8_0",
+        file_name: "ggml-large-v3-turbo-q8_0.bin",
+        size_bytes: 874_188_075,
+    },
+    ModelDownload {
+        profile: "large_v3_turbo_q5_0",
+        file_name: "ggml-large-v3-turbo-q5_0.bin",
+        size_bytes: 574_041_195,
+    },
+    ModelDownload {
+        profile: "large_v3_turbo",
+        file_name: "ggml-large-v3-turbo.bin",
+        size_bytes: 1_624_555_275,
+    },
+    ModelDownload {
+        profile: "large_v3",
+        file_name: "ggml-large-v3.bin",
+        size_bytes: 3_095_033_483,
+    },
+];
+
+fn model_download_url(file_name: &str) -> String {
+    format!("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{file_name}")
+}
+
+fn catalog_entry(profile: &str) -> Result<&'static ModelDownload, String> {
+    MODEL_CATALOG
+        .iter()
+        .find(|entry| entry.profile == profile)
+        .ok_or_else(|| format!("Unknown model profile: {profile}"))
+}
+
+fn model_info(state: &AppState, entry: &ModelDownload) -> ModelDownloadInfo {
+    let path = state.models_dir.join(entry.file_name);
+    let downloaded = path.is_file()
+        && std::fs::metadata(&path).is_ok_and(|metadata| metadata.len() == entry.size_bytes);
+    ModelDownloadInfo {
+        profile: entry.profile.to_string(),
+        file_name: entry.file_name.to_string(),
+        size_bytes: entry.size_bytes,
+        downloaded,
+        path: path.to_string_lossy().into_owned(),
+    }
+}
+
+#[tauri::command]
+fn get_model_download(
+    state: State<'_, AppState>,
+    profile: String,
+) -> Result<ModelDownloadInfo, String> {
+    Ok(model_info(&state, catalog_entry(&profile)?))
+}
+
+#[tauri::command]
+fn cancel_model_download() {
+    DOWNLOAD_CANCELLED.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+async fn download_model(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    profile: String,
+) -> Result<String, String> {
+    let entry = (*catalog_entry(&profile)?).clone();
+    if DOWNLOADING.swap(true, Ordering::SeqCst) {
+        return Err("A model download is already running.".into());
+    }
+    DOWNLOAD_CANCELLED.store(false, Ordering::SeqCst);
+    let result = download_model_inner(&app, &state.models_dir, &entry).await;
+    DOWNLOADING.store(false, Ordering::SeqCst);
+    result.map(|path| path.to_string_lossy().into_owned())
+}
+
+async fn download_model_inner(
+    app: &tauri::AppHandle,
+    models_dir: &std::path::Path,
+    entry: &ModelDownload,
+) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(models_dir).map_err(|e| e.to_string())?;
+    let destination = models_dir.join(entry.file_name);
+    if destination.is_file()
+        && std::fs::metadata(&destination).is_ok_and(|m| m.len() == entry.size_bytes)
+    {
+        return Ok(destination);
+    }
+    let url = model_download_url(entry.file_name);
+    let client = reqwest::Client::builder()
+        .user_agent("Feder/0.1.0")
+        .build()
+        .map_err(|e| e.to_string())?;
+    // Hugging Face serves LFS files with their SHA-256 as the ETag when available.
+    let expected_sha = match client.head(&url).send().await {
+        Ok(response) if response.status().is_success() => response
+            .headers()
+            .get(reqwest::header::ETAG)
+            .and_then(|value| value.to_str().ok())
+            .map(|value| value.trim().trim_matches('"').trim_start_matches("W/"))
+            .filter(|value| value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit()))
+            .map(|value| value.to_ascii_lowercase()),
+        _ => None,
+    };
+    let mut response = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("Model download failed: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("Model download failed: {e}"))?;
+    let temporary = models_dir.join(format!(".{}.part", entry.file_name));
+    let outcome = (async {
+        use sha2::{Digest, Sha256};
+        use tokio::io::AsyncWriteExt;
+        let mut file = tokio::fs::File::create(&temporary)
+            .await
+            .map_err(|e| e.to_string())?;
+        let mut hasher = Sha256::new();
+        let mut downloaded: u64 = 0;
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|e| format!("Model download failed: {e}"))?
+        {
+            if DOWNLOAD_CANCELLED.load(Ordering::SeqCst) {
+                return Err("Model download cancelled.".to_string());
+            }
+            hasher.update(&chunk);
+            file.write_all(&chunk).await.map_err(|e| e.to_string())?;
+            downloaded += chunk.len() as u64;
+            let _ = app.emit(
+                "model-download-progress",
+                serde_json::json!({
+                    "profile": entry.profile,
+                    "downloaded": downloaded,
+                    "total": entry.size_bytes,
+                }),
+            );
+        }
+        file.flush().await.map_err(|e| e.to_string())?;
+        drop(file);
+        if downloaded != entry.size_bytes {
+            return Err(format!(
+                "Downloaded model has unexpected size ({downloaded} bytes, expected {}).",
+                entry.size_bytes
+            ));
+        }
+        if let Some(expected) = &expected_sha {
+            let actual = hasher
+                .finalize()
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>();
+            if &actual != expected {
+                return Err("Downloaded model checksum does not match the source.".into());
+            }
+        }
+        tokio::fs::rename(&temporary, &destination)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(destination)
+    })
+    .await;
+    if outcome.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    outcome
+}
+
 #[tauri::command]
 async fn list_inputs() -> Result<serde_json::Value, String> {
     let catalog = tauri::async_runtime::spawn_blocking(Capture::inputs)
@@ -850,7 +1042,7 @@ fn main() -> Result<()> {
     let settings = Settings::load(&paths.settings, &paths.data)?;
     let journal = Arc::new(Journal::open(&paths.data, &paths.state)?);
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![dictionary_suggestions, preview_dictionary, get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, delete_recording, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
+        .invoke_handler(tauri::generate_handler![dictionary_suggestions, preview_dictionary, get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, get_model_download, download_model, cancel_model_download, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, delete_recording, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
         .setup(move |app| {
             let brand = app.default_window_icon().ok_or_else(|| anyhow::anyhow!("Embedded Feder logo missing"))?.clone();
             let tray_logo = small_logo(&brand);
@@ -866,11 +1058,16 @@ fn main() -> Result<()> {
             };
             if let Some(native) = &native
                 && let Err(error) = tauri::async_runtime::block_on(native.restore_hold()) { eprintln!("Feder shortcut restore: {error:#}"); }
+            let models_dir = paths
+                .data
+                .parent()
+                .ok_or_else(|| anyhow::anyhow!("application data directory"))?
+                .join("models");
             let dictation = Dictation::new(journal, insertion, paths.worker, paths.settings, settings);
             if let Some(error) = &desktop_error { dictation.session_lost(error); }
             if recovery.unpersisted { dictation.session_lost("Journal recovery could not persist. Existing data was preserved; check available storage."); }
             app.manage(AppState {
-                _session_lock: session_lock, dictation: dictation.clone(), desktop: native.clone(), desktop_error, shutting_down: AtomicBool::new(false), exit_ready: AtomicBool::new(false), quick_generation: AtomicU64::new(0), quick_request: std::sync::Mutex::new(None), quick_placement_gate: tokio::sync::Mutex::new(()), quick_cancel: tokio_util::sync::CancellationToken::new(), quick_tasks: tokio_util::task::TaskTracker::new() });
+                _session_lock: session_lock, models_dir, dictation: dictation.clone(), desktop: native.clone(), desktop_error, shutting_down: AtomicBool::new(false), exit_ready: AtomicBool::new(false), quick_generation: AtomicU64::new(0), quick_request: std::sync::Mutex::new(None), quick_placement_gate: tokio::sync::Mutex::new(()), quick_cancel: tokio_util::sync::CancellationToken::new(), quick_tasks: tokio_util::task::TaskTracker::new() });
             let status = MenuItem::with_id(app, "status", "Feder: Ready", false, None::<&str>)?;
             let settings_item = MenuItem::with_id(app, "settings", "Open Feder", true, None::<&str>)?;
             let cancel = MenuItem::with_id(app, "cancel", "Cancel dictation", false, None::<&str>)?;
@@ -960,4 +1157,25 @@ fn main() -> Result<()> {
         }
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn model_catalog_matches_builtin_profiles() {
+        for profile in [
+            "large_v3_turbo_q8_0",
+            "large_v3_turbo_q5_0",
+            "large_v3_turbo",
+            "large_v3",
+        ] {
+            let entry = catalog_entry(profile).expect("profile is in the catalog");
+            assert!(entry.size_bytes > 0);
+            assert!(entry.file_name.starts_with("ggml-"));
+            assert!(model_download_url(entry.file_name).starts_with("https://huggingface.co/"));
+        }
+        assert!(catalog_entry("unknown").is_err());
+    }
 }

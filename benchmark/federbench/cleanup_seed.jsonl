@@ -1,0 +1,60 @@
+{"lang": "de", "text": "Wir brauchen drei Instanzen für den Failover, damit ein Maschinenausfall abgefangen wird."}
+{"lang": "de", "text": "Der Deploy findet am Donnerstag um 9 Uhr statt, vorher sichern wir die Datenbank."}
+{"lang": "de", "text": "Ich habe gestern Abend den Fehler im Login gefunden und heute Morgen behoben."}
+{"lang": "de", "text": "Die API liefert 500 Fehler, wenn das Timeout auf 2 Sekunden steht."}
+{"lang": "de", "text": "Bitte prüfe, ob der Branch alle Tests besteht, bevor wir mergen."}
+{"lang": "de", "text": "Wir deployen am Freitag, aber wir deployen nicht am Freitagmorgen."}
+{"lang": "de", "text": "Das Modell braucht ungefähr 4 Sekunden, bis der erste Token da ist."}
+{"lang": "de", "text": "Ich diktiere nämlich immer auf Deutsch mit englischen Fachbegriffen dazwischen."}
+{"lang": "de", "text": "Der Fehler tritt nur auf, wenn der Cache leer ist und die Verbindung langsam wird."}
+{"lang": "de", "text": "Kannst du mir sagen, dass der Server dasselbe Problem schon letzte Woche hatte?"}
+{"lang": "de", "text": "Wir haben 12 Minuten über das Ergebnis diskutiert und sind uns dann einig geworden."}
+{"lang": "de", "text": "Die neue Version erscheint nicht vor Montag, weil erst noch die Freigabe fehlt."}
+{"lang": "de", "text": "Er sagte, dass das Ergebnis besser wäre, wenn wir die Stichprobe vergrößern."}
+{"lang": "de", "text": "Das Skript läuft alle 5 Minuten und schreibt die Ergebnisse in die Datenbank."}
+{"lang": "de", "text": "Ich schreibe dir gleich eine Nachricht, sobald der Build durchgelaufen ist."}
+{"lang": "de", "text": "Der Vortrag am Dienstag behandelt Quantisierung und die Grenzen kleiner Modelle."}
+{"lang": "de", "text": "Wenn der Akku unter 20 Prozent fällt, schaltet das Notebook automatisch ab."}
+{"lang": "de", "text": "Wir sollten die Logs der letzten Nacht prüfen, bevor wir irgendwas ändern."}
+{"lang": "de", "text": "Sie meinte, dass wir den Termin auf nächste Woche verschieben müssen."}
+{"lang": "de", "text": "Der Bug liegt vermutlich im Parser, nicht in der Netzwerkschicht."}
+{"lang": "de", "text": "Ich habe für den Test 3 Sätze und 2 längere Absätze aufgenommen."}
+{"lang": "de", "text": "Die Konferenz endet um 18 Uhr, danach gibt es noch ein Abendessen."}
+{"lang": "de", "text": "Bitte den Bericht bis Freitag fertig machen, die Besprechung ist um 10 Uhr."}
+{"lang": "de", "text": "Wir nutzen 2 GPUs, weil ein einzelnes Modell sonst zu langsam wäre."}
+{"lang": "de", "text": "Der Kunde möchte, dass wir das Ergebnis bis morgen Abend liefern."}
+{"lang": "de", "text": "Ich denke, dass der Ansatz funktioniert, auch wenn die Zahlen noch klein sind."}
+{"lang": "de", "text": "Die Sitzung dauert etwa 45 Minuten, danach machen wir eine kurze Pause."}
+{"lang": "de", "text": "Er setzt das System neu auf und installiert danach alle Updates."}
+{"lang": "de", "text": "Wir brauchen noch 4 Beispiele, damit der Vergleich aussagekräftig wird."}
+{"lang": "de", "text": "Der Zug kommt um halb 8 an und fährt um 8 Uhr weiter."}
+{"lang": "en", "text": "We need three instances for failover so that a machine failure is absorbed."}
+{"lang": "en", "text": "The deployment happens on Thursday at 9 o'clock, after we back up the database."}
+{"lang": "en", "text": "I found the login bug yesterday evening and fixed it this morning."}
+{"lang": "en", "text": "The API returns 500 errors when the timeout is set to 2 seconds."}
+{"lang": "en", "text": "Please check whether the branch passes all tests before we merge."}
+{"lang": "en", "text": "We ship on Friday, but we do not ship on Friday morning."}
+{"lang": "en", "text": "The model needs about 4 seconds before the first token arrives."}
+{"lang": "en", "text": "Their server in Berlin has been down since Tuesday, and nobody knows why."}
+{"lang": "en", "text": "I told the team that the result would improve if we enlarged the sample."}
+{"lang": "en", "text": "The script runs every 5 minutes and writes the results to the database."}
+{"lang": "en", "text": "I will write you a message as soon as the build has finished."}
+{"lang": "en", "text": "The talk on Tuesday covers quantization and the limits of small models."}
+{"lang": "en", "text": "When the battery drops below 20 percent, the laptop shuts down automatically."}
+{"lang": "en", "text": "We should check last night's logs before we change anything."}
+{"lang": "en", "text": "She said that we have to move the meeting to next week."}
+{"lang": "en", "text": "The bug is probably in the parser, not in the network layer."}
+{"lang": "en", "text": "I recorded 3 short sentences and 2 longer paragraphs for the test."}
+{"lang": "en", "text": "The conference ends at 6 o'clock, followed by dinner afterwards."}
+{"lang": "en", "text": "Please finish the report by Friday; the review meeting is at 10 o'clock."}
+{"lang": "en", "text": "We use 2 GPUs because a single model would be too slow otherwise."}
+{"lang": "en", "text": "The customer wants us to deliver the result by tomorrow evening."}
+{"lang": "en", "text": "I think the approach works even though the numbers are still small."}
+{"lang": "en", "text": "The session lasts about 45 minutes, then we take a short break."}
+{"lang": "en", "text": "He reinstalls the system and then installs all updates afterwards."}
+{"lang": "en", "text": "We still need 4 examples so that the comparison becomes meaningful."}
+{"lang": "en", "text": "Their office is over there, next to the station, and it closes at 5."}
+{"lang": "en", "text": "There are two ways to solve this, and both take about an hour."}
+{"lang": "en", "text": "I would like to keep the raw transcript and the corrected version too."}
+{"lang": "en", "text": "The team agreed that the latency improved after the last deployment."}
+{"lang": "en", "text": "Please send the summary to the whole group before Friday noon."}
