@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Package an already built Fedora release, excluding private application data."""
+import argparse
 import hashlib
 import json
 import os
@@ -17,7 +18,28 @@ LIBS = ['libwhisper.so', 'libwhisper.so.1', 'libggml.so', 'libggml.so.0',
         'libggml-cpu.so.0', 'libggml-vulkan.so', 'libggml-vulkan.so.0']
 
 
+def sign_file(path, key_path):
+    if not shutil.which('minisign'):
+        raise SystemExit('minisign is required to sign releases (install with: sudo dnf install minisign).')
+    if not key_path.is_file():
+        raise SystemExit(f'Signing key not found: {key_path}')
+    sig_path = path.with_name(path.name + '.minisig')
+    subprocess.run(['minisign', '-S', '-s', str(key_path), '-m', str(path), '-x', str(sig_path)], check=True)
+    return sig_path
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--sign', action='store_true', help='Sign release.json and the release tarball with minisign.')
+    parser.add_argument('--signing-key', type=Path, default=None, help='Path to minisign secret key (implies --sign).')
+    args = parser.parse_args()
+    signing_key = None
+    if args.sign or args.signing_key is not None:
+        signing_key = args.signing_key or Path(os.environ.get('FEDER_SIGNING_KEY', str(Path.home() / '.config/feder/signing.key')))
+        if not shutil.which('minisign'):
+            raise SystemExit('minisign is required to sign releases (install with: sudo dnf install minisign).')
+        if not signing_key.is_file():
+            raise SystemExit(f'Signing key not found: {signing_key}')
     os.chdir(ROOT)
     os_release = platform.freedesktop_os_release() if platform.system() == "Linux" else {}
     fedora = os_release.get("VERSION_ID", "")
@@ -80,12 +102,17 @@ def main():
                     'source_revision': revision, 'whisper_revision': PIN,
                     'platform': f'Fedora {fedora} x86_64', 'journal_schema': 1,
                     'build_steps': ['cmake --build pinned-whisper/build --target whisper', 'scripts/build.sh --release (complete workspace)'], 'files': files}
-        (dest / 'release.json').write_text(json.dumps(metadata, indent=2) + '\n')
+        manifest_path = dest / 'release.json'
+        manifest_path.write_text(json.dumps(metadata, indent=2) + '\n')
+        if signing_key is not None:
+            sign_file(manifest_path, signing_key)
         archive = dest.with_name(dest.name + '.tar.gz')
         with tarfile.open(archive, 'w:gz') as bundle:
             bundle.add(dest, arcname=dest.name)
         digest = hashlib.file_digest(archive.open('rb'), 'sha256').hexdigest()
         archive.with_name(archive.name + '.sha256').write_text(f'{digest}  {archive.name}\n')
+        if signing_key is not None:
+            sign_file(archive, signing_key)
         print(archive)
     except BaseException:
         shutil.rmtree(dest)

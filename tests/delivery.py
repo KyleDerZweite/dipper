@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -197,6 +198,37 @@ class Delivery(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b'Quit Feder', result.stderr)
         self.assertFalse(self.args.prefix.exists())
+
+
+    def test_require_signature_rejects_unsigned_bundle(self):
+        bundle = self.bundle('unsigned')
+        with self.assertRaisesRegex(ValueError, 'signature is required'):
+            installer.verify(bundle, require_signature=True)
+
+    @unittest.skipUnless(shutil.which('minisign'), 'minisign not installed')
+    def test_signed_bundle_verification_and_tamper_rejection(self):
+        key_dir = self.root / 'keys'
+        key_dir.mkdir()
+        sec = key_dir / 'test.key'
+        pub = key_dir / 'test.pub'
+        subprocess.run(['minisign', '-G', '-W', '-s', str(sec), '-p', str(pub)], check=True, capture_output=True)
+        pubkey = pub.read_text().strip().splitlines()[-1]
+        bundle = self.bundle('signed')
+        manifest = bundle / 'release.json'
+        sig = bundle / 'release.json.minisig'
+        subprocess.run(['minisign', '-S', '-W', '-s', str(sec), '-m', str(manifest), '-x', str(sig)], check=True, capture_output=True)
+        # Valid signature passes
+        metadata = installer.verify(bundle, require_signature=True, public_key=pubkey)
+        self.assertEqual(metadata['release_id'], 'signed')
+        # Wrong public key (pinned key) is rejected
+        with self.assertRaisesRegex(ValueError, 'Invalid release signature'):
+            installer.verify(bundle, require_signature=True)
+        # Tampered manifest is rejected
+        tampered = json.loads(manifest.read_text())
+        tampered['source_revision'] = 'tampered'
+        manifest.write_text(json.dumps(tampered))
+        with self.assertRaisesRegex(ValueError, 'Invalid release signature'):
+            installer.verify(bundle, require_signature=True, public_key=pubkey)
 
 
 if __name__ == '__main__':
