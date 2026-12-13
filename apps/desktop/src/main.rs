@@ -231,6 +231,13 @@ fn encode_base64(bytes: &[u8]) -> String {
     out
 }
 #[tauri::command]
+fn delete_recording(state: State<'_, AppState>, recording_id: String) -> Result<bool, String> {
+    state
+        .dictation
+        .delete_recording(&recording_id)
+        .map_err(|e| e.to_string())
+}
+#[tauri::command]
 async fn recent_recordings(state: State<'_, AppState>) -> Result<Vec<JournalRow>, String> {
     let journal = state.dictation.journal();
     let recordings = tauri::async_runtime::spawn_blocking(move || journal.recent(30))
@@ -843,7 +850,7 @@ fn main() -> Result<()> {
     let settings = Settings::load(&paths.settings, &paths.data)?;
     let journal = Arc::new(Journal::open(&paths.data, &paths.state)?);
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![dictionary_suggestions, preview_dictionary, get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
+        .invoke_handler(tauri::generate_handler![dictionary_suggestions, preview_dictionary, get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, delete_recording, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
         .setup(move |app| {
             let brand = app.default_window_icon().ok_or_else(|| anyhow::anyhow!("Embedded Feder logo missing"))?.clone();
             let tray_logo = small_logo(&brand);

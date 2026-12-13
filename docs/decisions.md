@@ -31,4 +31,5 @@ never inserted automatically after a restart. Capture completion is
 acknowledged only after the audio is synced and its metadata committed; a
 hard crash may still lose an unsynchronized tail. When storage is
 insufficient, new recordings are rejected and existing data is preserved —
-nothing is purged automatically.
+nothing is purged automatically. Individual entries can still be deleted
+manually and permanently from the Journal; deletion is always explicit.

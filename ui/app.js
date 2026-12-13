@@ -962,6 +962,81 @@
       actions.append(copy);
     }
 
+    const menuWrap = document.createElement("div");
+    menuWrap.className = "journal-menu-wrap";
+    const menuBtn = document.createElement("button");
+    menuBtn.type = "button";
+    menuBtn.className = "quiet-button compact-button journal-menu-button";
+    menuBtn.textContent = "⋯";
+    menuBtn.setAttribute("aria-label", "More actions for this entry");
+    menuBtn.setAttribute("aria-haspopup", "menu");
+    menuBtn.setAttribute("aria-expanded", "false");
+    const menu = document.createElement("div");
+    menu.className = "journal-menu";
+    menu.hidden = true;
+    menu.setAttribute("role", "menu");
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "journal-menu-item journal-menu-danger";
+    deleteBtn.textContent = "Delete entry…";
+    const resetMenu = () => menu.replaceChildren(deleteBtn);
+    menuWrap._resetJournalMenu = resetMenu;
+
+    function showDeleteConfirm() {
+      const box = document.createElement("div");
+      box.className = "journal-menu-confirm";
+      const label = document.createElement("span");
+      label.textContent = "Delete this entry permanently? Audio and transcript are removed.";
+      const row = document.createElement("div");
+      row.className = "journal-menu-confirm-row";
+      const confirmBtn = document.createElement("button");
+      confirmBtn.type = "button";
+      confirmBtn.className = "secondary-button compact-button journal-menu-danger";
+      confirmBtn.textContent = "Delete";
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "quiet-button compact-button";
+      cancelBtn.textContent = "Cancel";
+      cancelBtn.addEventListener("click", () => {
+        resetMenu();
+        menu.hidden = true;
+        menuBtn.setAttribute("aria-expanded", "false");
+        menuBtn.focus();
+      });
+      confirmBtn.addEventListener("click", async () => {
+        confirmBtn.disabled = true;
+        cancelBtn.disabled = true;
+        try {
+          await call("delete_recording", { recordingId: recording.id });
+          feedback("Entry deleted.");
+          await refreshJournal();
+        } catch (error) {
+          feedback(String(error), true);
+          resetMenu();
+          menu.hidden = true;
+          menuBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+      row.append(confirmBtn, cancelBtn);
+      box.append(label, row);
+      menu.replaceChildren(box);
+      confirmBtn.focus();
+    }
+
+    deleteBtn.addEventListener("click", showDeleteConfirm);
+    menuBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const opening = menu.hidden;
+      closeJournalMenus();
+      menu.hidden = !opening;
+      menuBtn.setAttribute("aria-expanded", String(opening));
+      if (opening) deleteBtn.focus();
+    });
+    menu.append(deleteBtn);
+    menuWrap.append(menuBtn, menu);
+    actions.append(menuWrap);
+
     top.append(metaBlock, actions);
     card.append(top);
 
@@ -1158,6 +1233,23 @@
   document.querySelector(".skip-link").addEventListener("click", (event) => {
     event.preventDefault();
     $("main-content").focus();
+  });
+
+  function closeJournalMenus() {
+    for (const wrap of document.querySelectorAll(".journal-menu-wrap")) {
+      const menu = wrap.querySelector(".journal-menu");
+      if (menu && !menu.hidden) {
+        menu.hidden = true;
+        wrap.querySelector(".journal-menu-button")?.setAttribute("aria-expanded", "false");
+        wrap._resetJournalMenu?.();
+      }
+    }
+  }
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".journal-menu-wrap")) closeJournalMenus();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeJournalMenus();
   });
 
   for (const chip of document.querySelectorAll("[data-journal-filter]")) {

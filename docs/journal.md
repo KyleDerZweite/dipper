@@ -24,6 +24,12 @@ retained or has been deleted. Missing history must not appear to be a complete
 record. A retention policy change does not resolve what happens to existing
 data; that behavior must be specified explicitly.
 
+Individual entries can be deleted manually from the Journal (per-entry menu,
+with confirmation). Deletion is permanent and covers the recording row, its
+attempts and insertions, the retained audio file, and its attempt logs.
+Deletion is always an explicit user action — never automatic — and a
+recording that is still capturing cannot be deleted.
+
 ## Pilot comparison
 
 The pilot compares comprehensive retention with a reduced-retention configuration

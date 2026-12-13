@@ -500,3 +500,40 @@ fn bounded_prefix_readers_and_wav_preview_validate_container_and_edge_floats() {
     assert_eq!(first_sample, i16::MAX);
     assert_eq!(second_sample, 0);
 }
+
+#[test]
+fn delete_recording_removes_rows_audio_and_logs() {
+    let directory = tempfile::tempdir().unwrap();
+    let journal = open(directory.path());
+    let mut ticket = journal.begin_capture(&input()).unwrap();
+    let id = ticket.recording_id;
+    assert!(ticket.push_synthetic(&[0.25, -0.25]));
+    let attempt = journal
+        .begin_attempt(id, json!({"model": "synthetic-v1"}))
+        .unwrap();
+    let result = ticket.finish(CaptureStop::Released).unwrap();
+    let artifact = result.audio.expect("finished capture keeps audio");
+    journal
+        .finish_attempt(
+            attempt,
+            "complete",
+            Some("synthetic raw transcript"),
+            json!({"timing_ms": 1}),
+        )
+        .unwrap();
+    let log_path = directory
+        .path()
+        .join("state")
+        .join(format!("logs/{attempt}.log"));
+    fs::create_dir_all(log_path.parent().unwrap()).unwrap();
+    fs::write(&log_path, b"diagnostics").unwrap();
+    assert!(artifact.path.is_file());
+    assert!(log_path.is_file());
+    assert_eq!(journal.recent(10).unwrap().len(), 1);
+
+    assert!(journal.delete_recording(&id.to_string()).unwrap());
+    assert!(journal.recent(10).unwrap().is_empty());
+    assert!(!artifact.path.exists());
+    assert!(!log_path.exists());
+    assert!(!journal.delete_recording(&id.to_string()).unwrap());
+}
