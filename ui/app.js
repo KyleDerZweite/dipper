@@ -1356,6 +1356,7 @@
       model_path: $("model").value.trim(),
       native_lib_dir: $("runtime").value.trim(),
       preferred_hold: $("hold").value.trim(),
+      cleanup: readCleanupSettingsFromForm(),
     };
     action(
       "save",
@@ -1491,6 +1492,8 @@
     $("model").value = savedSettings.model_path || "";
     $("runtime").value = savedSettings.native_lib_dir || "";
     $("hold").value = savedSettings.preferred_hold || "F2";
+    applyCleanupSettingsToForm(savedSettings.cleanup);
+    refreshCleanupModelStatus().catch(() => {});
 
     await refreshInputs(savedSettings.input_name ?? "").catch((error) => {
       $("input-summary").textContent = "Input devices unavailable. Refresh in Settings.";
@@ -1516,6 +1519,181 @@
       runSetupCheck(),
     ]);
   }
+
+  function updateCleanupProviderPanels() {
+    const provider = $("cleanup-provider")?.value || "managed_federfine";
+    const panels = {
+      managed_federfine: "cleanup-panel-managed",
+      ollama: "cleanup-panel-ollama",
+      custom_gguf: "cleanup-panel-custom-gguf",
+      open_ai_compat: "cleanup-panel-openai",
+    };
+    for (const [key, id] of Object.entries(panels)) {
+      const el = $(id);
+      if (el) el.hidden = key !== provider;
+    }
+  }
+
+  function applyCleanupSettingsToForm(cleanup) {
+    const c = cleanup || {};
+    if ($("cleanup-enabled")) $("cleanup-enabled").checked = Boolean(c.enabled);
+    if ($("cleanup-provider")) $("cleanup-provider").value = c.provider || "managed_federfine";
+    if ($("cleanup-managed-variant")) $("cleanup-managed-variant").value = c.managed?.variant || "q4_k_m";
+    if ($("cleanup-ollama-url")) $("cleanup-ollama-url").value = c.ollama?.base_url || "http://127.0.0.1:11434";
+    if ($("cleanup-ollama-contract")) $("cleanup-ollama-contract").value = c.ollama?.contract || "standard_chat";
+    const ollamaModel = c.ollama?.model || "";
+    const ollamaSelect = $("cleanup-ollama-model");
+    if (ollamaSelect && ollamaModel) {
+      if (!Array.from(ollamaSelect.options).some((o) => o.value === ollamaModel)) {
+        ollamaSelect.append(new Option(ollamaModel, ollamaModel));
+      }
+      ollamaSelect.value = ollamaModel;
+    }
+    if ($("cleanup-custom-path")) $("cleanup-custom-path").value = c.custom_gguf?.model_path || "";
+    if ($("cleanup-custom-contract")) $("cleanup-custom-contract").value = c.custom_gguf?.contract || "federfine_json";
+    if ($("cleanup-openai-url")) $("cleanup-openai-url").value = c.openai_compat?.base_url || "";
+    if ($("cleanup-openai-model")) $("cleanup-openai-model").value = c.openai_compat?.model || "";
+    if ($("cleanup-openai-key-env")) $("cleanup-openai-key-env").value = c.openai_compat?.api_key_env || "";
+    updateCleanupProviderPanels();
+  }
+
+  function readCleanupSettingsFromForm() {
+    const existing = savedSettings?.cleanup || {};
+    const customPath = $("cleanup-custom-path")?.value.trim() || "";
+    const keyEnv = $("cleanup-openai-key-env")?.value.trim() || "";
+    return {
+      enabled: Boolean($("cleanup-enabled")?.checked),
+      provider: $("cleanup-provider")?.value || "managed_federfine",
+      timeout_ms: existing.timeout_ms || 8000,
+      managed: {
+        variant: $("cleanup-managed-variant")?.value || "q4_k_m",
+        auto_check_updates: existing.managed?.auto_check_updates ?? true,
+        runtime_bin: existing.managed?.runtime_bin || null,
+      },
+      ollama: {
+        base_url: $("cleanup-ollama-url")?.value.trim() || "http://127.0.0.1:11434",
+        model: $("cleanup-ollama-model")?.value || "",
+        contract: $("cleanup-ollama-contract")?.value || "standard_chat",
+      },
+      custom_gguf: {
+        model_path: customPath || null,
+        contract: $("cleanup-custom-contract")?.value || "federfine_json",
+      },
+      openai_compat: {
+        base_url: $("cleanup-openai-url")?.value.trim() || "",
+        model: $("cleanup-openai-model")?.value.trim() || "",
+        contract: existing.openai_compat?.contract || "standard_chat",
+        api_key_env: keyEnv || null,
+      },
+    };
+  }
+
+  async function refreshCleanupModelStatus() {
+    const variant = $("cleanup-managed-variant")?.value || "q4_k_m";
+    const statusEl = $("cleanup-download-status");
+    if (!statusEl) return;
+    const info = await call("get_cleanup_model_status", { variant });
+    if (info.downloaded) {
+      const tag = info.installed_tag ? ` (${info.installed_tag})` : "";
+      statusEl.textContent = `Installed: ${info.file_name}${tag}`;
+    } else {
+      statusEl.textContent = `Not downloaded (${info.file_name})`;
+    }
+  }
+
+  $("cleanup-provider")?.addEventListener("change", updateCleanupProviderPanels);
+  $("cleanup-managed-variant")?.addEventListener("change", () => {
+    refreshCleanupModelStatus().catch(() => {});
+  });
+
+  $("cleanup-check-update")?.addEventListener("click", async () => {
+    const variant = $("cleanup-managed-variant")?.value || "q4_k_m";
+    const statusEl = $("cleanup-download-status");
+    if (statusEl) statusEl.textContent = "Checking Hugging Face releases…";
+    try {
+      const info = await call("check_cleanup_model_update", { variant });
+      if (statusEl) {
+        statusEl.textContent = info.update_available
+          ? `Update available: ${info.latest_tag} (installed: ${info.installed_tag || "none"})`
+          : `Up to date (${info.latest_tag})`;
+      }
+    } catch (error) {
+      if (statusEl) statusEl.textContent = String(error);
+    }
+  });
+
+  $("cleanup-download")?.addEventListener("click", async () => {
+    const variant = $("cleanup-managed-variant")?.value || "q4_k_m";
+    const statusEl = $("cleanup-download-status");
+    const progressEl = $("cleanup-download-progress");
+    const cancelBtn = $("cleanup-cancel-download");
+    if (progressEl) {
+      progressEl.hidden = false;
+      progressEl.value = 0;
+    }
+    if (cancelBtn) cancelBtn.hidden = false;
+    if (statusEl) statusEl.textContent = "Downloading and verifying SHA-256…";
+    try {
+      const manifest = await call("download_cleanup_model", { variant });
+      if (statusEl) statusEl.textContent = `Installed ${manifest.file_name} (${manifest.tag}, SHA-256 verified)`;
+    } catch (error) {
+      if (statusEl) statusEl.textContent = String(error);
+    } finally {
+      if (progressEl) progressEl.hidden = true;
+      if (cancelBtn) cancelBtn.hidden = true;
+    }
+  });
+
+  $("cleanup-cancel-download")?.addEventListener("click", () => {
+    call("cancel_cleanup_model_download").catch(() => {});
+  });
+
+  $("cleanup-ollama-refresh")?.addEventListener("click", async () => {
+    const baseUrl = $("cleanup-ollama-url")?.value.trim() || "http://127.0.0.1:11434";
+    const select = $("cleanup-ollama-model");
+    const statusEl = $("cleanup-test-status");
+    if (!select) return;
+    const previous = select.value;
+    try {
+      const models = await call("list_ollama_models", { baseUrl });
+      select.replaceChildren(new Option("Select a local Ollama model…", ""));
+      for (const name of models) {
+        select.append(new Option(name, name));
+      }
+      if (previous && models.includes(previous)) {
+        select.value = previous;
+      }
+      if (statusEl) statusEl.textContent = `Found ${models.length} local Ollama model(s).`;
+    } catch (error) {
+      if (statusEl) statusEl.textContent = String(error);
+    }
+  });
+
+  $("cleanup-test")?.addEventListener("click", async () => {
+    const statusEl = $("cleanup-test-status");
+    const cleanup = readCleanupSettingsFromForm();
+    if (statusEl) statusEl.textContent = "Testing cleanup…";
+    try {
+      const res = await call("test_cleanup", {
+        cleanup,
+        text: "Wir brauchen 3, ach nee, doch 4 Instanzen",
+      });
+      if (statusEl) {
+        statusEl.textContent = `OK (${res.elapsed_ms} ms): "${res.text}"`;
+      }
+    } catch (error) {
+      if (statusEl) statusEl.textContent = `Error: ${String(error)}`;
+    }
+  });
+
+  window.__TAURI__?.event?.listen("cleanup-model-download-progress", (event) => {
+    const { downloaded, total } = event.payload || {};
+    const progressEl = $("cleanup-download-progress");
+    if (progressEl && total > 0) {
+      progressEl.hidden = false;
+      progressEl.value = Math.round((downloaded / total) * 1000);
+    }
+  });
 
   document.addEventListener("visibilitychange", syncLiveVisuals);
 

@@ -1092,6 +1092,7 @@ dependencies = [
  "fs2",
  "libc",
  "regex",
+ "reqwest 0.12.28",
  "rusqlite",
  "serde",
  "serde_json",

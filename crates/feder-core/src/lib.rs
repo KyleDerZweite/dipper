@@ -1,5 +1,6 @@
 pub mod audio;
 pub mod capture;
+pub mod cleanup;
 pub mod dictation;
 pub mod dictionary;
 pub mod journal;
