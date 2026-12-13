@@ -2176,7 +2176,7 @@ input[aria-invalid="true"] {
   }
 }
 
-<.model-download-row {
+.model-download-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -2188,6 +2188,54 @@ input[aria-invalid="true"] {
   width: 100%;
   height: 0.5rem;
   margin-top: 0.5rem;
+}
+
+.checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  cursor: pointer;
+  user-select: none;
+  margin-bottom: 0;
+}
+
+.checkbox-row input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 2.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: var(--bg-elevated, #2a2d34);
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.16));
+  position: relative;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.checkbox-row input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: var(--fg-secondary, #c4c9d4);
+  transition: transform 140ms ease, background 140ms ease;
+}
+
+.checkbox-row input[type="checkbox"]:checked {
+  background: var(--accent, #5eead4);
+  border-color: var(--accent, #5eead4);
+}
+
+.checkbox-row input[type="checkbox"]:checked::after {
+  transform: translateX(1rem);
+  background: #0f1115;
 }
 
 .journal-menu-wrap {
