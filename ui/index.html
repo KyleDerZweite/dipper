@@ -290,6 +290,30 @@
                 </div>
               </section>
 
+              <section class="card settings-card">
+                <div class="settings-section-head">
+                  <div>
+                    <h2 class="section-heading">App &amp; updates</h2>
+                    <p class="section-subtitle">Background login autostart and signed GitHub release updates.</p>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="checkbox-row" for="autostart-toggle">
+                    <input id="autostart-toggle" type="checkbox">
+                    <span>Start Feder in the background on login</span>
+                  </label>
+                  <p class="field-help">Writes an XDG autostart entry under <span class="mono-inline">~/.config/autostart</span> without opening the main window.</p>
+                </div>
+                <div class="field field-last">
+                  <div class="model-download-row">
+                    <button id="check-updates" type="button" class="secondary-button">Check for updates</button>
+                    <button id="restart-to-update" type="button" class="primary-button" hidden>Restart to update</button>
+                    <span id="update-status" class="field-help" role="status"></span>
+                  </div>
+                  <p class="field-help">Checks GitHub <span class="mono-inline">releases/latest</span> automatically on startup and verifies signed releases with <span class="mono-inline">minisign</span> before staging.</p>
+                </div>
+              </section>
+
               <div class="form-actions">
                 <button id="save" type="submit" class="primary-button">Save settings</button>
                 <span class="field-help">Changes apply to the next dictation or Journal recovery.</span>

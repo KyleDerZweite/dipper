@@ -1,6 +1,7 @@
 mod overlay;
 mod paths;
 mod quick_panel;
+mod updater;
 use anyhow::Result;
 use async_trait::async_trait;
 use feder_core::{
@@ -41,6 +42,7 @@ struct AppState {
     quick_placement_gate: tokio::sync::Mutex<()>,
     quick_cancel: tokio_util::sync::CancellationToken,
     quick_tasks: tokio_util::task::TaskTracker,
+    update_state: std::sync::Mutex<updater::UpdateState>,
 }
 struct UnavailableInsertion(String);
 #[async_trait]
@@ -1000,6 +1002,85 @@ fn toggle_quick(app: &tauri::AppHandle, x: f64, y: f64) {
         tauri::async_runtime::handle().inner(),
     );
 }
+#[tauri::command]
+fn get_autostart() -> bool {
+    updater::is_autostart_enabled(&updater::autostart_path())
+}
+
+#[tauri::command]
+fn set_autostart(enabled: bool) -> Result<bool, String> {
+    let path = updater::autostart_path();
+    let exec = updater::preferred_exec_path();
+    updater::set_autostart_enabled(&path, enabled, &exec).map_err(|e| format!("{e:#}"))?;
+    Ok(updater::is_autostart_enabled(&path))
+}
+
+#[tauri::command]
+fn get_update_status(state: State<'_, AppState>) -> updater::UpdateState {
+    state
+        .update_state
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or_else(|_| updater::UpdateState::idle())
+}
+
+async fn run_update_check(app: &tauri::AppHandle) -> updater::UpdateState {
+    {
+        let state = app.state::<AppState>();
+        if let Ok(mut guard) = state.update_state.lock() {
+            guard.status = "checking".to_string();
+            guard.message = "Checking GitHub releases…".to_string();
+            let _ = app.emit("feder:update", guard.clone());
+        }
+    }
+    let pending_dir = updater::pending_update_dir();
+    let next = match updater::check_and_stage_update(
+        updater::GITHUB_LATEST_RELEASE_URL,
+        &pending_dir,
+        updater::RELEASE_PUBLIC_KEY,
+    )
+    .await
+    {
+        Ok(s) => s,
+        Err(error) => updater::UpdateState {
+            status: "error".to_string(),
+            current_version: env!("CARGO_PKG_VERSION").to_string(),
+            latest_version: None,
+            message: format!("Update check failed: {error:#}"),
+        },
+    };
+    {
+        let state = app.state::<AppState>();
+        if let Ok(mut guard) = state.update_state.lock() {
+            *guard = next.clone();
+        }
+    }
+    let _ = app.emit("feder:update", next.clone());
+    next
+}
+
+#[tauri::command]
+async fn check_for_updates(app: tauri::AppHandle) -> Result<updater::UpdateState, String> {
+    Ok(run_update_check(&app).await)
+}
+
+#[tauri::command]
+fn restart_to_update(app: tauri::AppHandle) -> Result<(), String> {
+    let exec = updater::preferred_exec_path();
+    std::process::Command::new("sh")
+        .arg("-c")
+        .arg("sleep 1; exec \"$1\" --show")
+        .arg("feder-restart")
+        .arg(&exec)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| format!("Failed to schedule restart: {e}"))?;
+    request_quit(&app);
+    Ok(())
+}
+
 fn request_quit(app: &tauri::AppHandle) {
     let state = app.state::<AppState>();
     if state.shutting_down.swap(true, Ordering::SeqCst) {
@@ -1042,7 +1123,7 @@ fn main() -> Result<()> {
     let settings = Settings::load(&paths.settings, &paths.data)?;
     let journal = Arc::new(Journal::open(&paths.data, &paths.state)?);
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![dictionary_suggestions, preview_dictionary, get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, get_model_download, download_model, cancel_model_download, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, delete_recording, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
+        .invoke_handler(tauri::generate_handler![dictionary_suggestions, preview_dictionary, get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, get_model_download, download_model, cancel_model_download, get_autostart, set_autostart, get_update_status, check_for_updates, restart_to_update, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, delete_recording, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
         .setup(move |app| {
             let brand = app.default_window_icon().ok_or_else(|| anyhow::anyhow!("Embedded Feder logo missing"))?.clone();
             let tray_logo = small_logo(&brand);
@@ -1066,8 +1147,22 @@ fn main() -> Result<()> {
             let dictation = Dictation::new(journal, insertion, paths.worker, paths.settings, settings);
             if let Some(error) = &desktop_error { dictation.session_lost(error); }
             if recovery.unpersisted { dictation.session_lost("Journal recovery could not persist. Existing data was preserved; check available storage."); }
+            let initial_update = match updater::read_pending_update(&updater::pending_update_dir()) {
+                Some(meta) if updater::is_newer_version(env!("CARGO_PKG_VERSION"), &meta.version) => updater::UpdateState {
+                    status: "ready".to_string(),
+                    current_version: env!("CARGO_PKG_VERSION").to_string(),
+                    latest_version: Some(meta.version.clone()),
+                    message: format!("Update v{} is ready. Restart Feder to apply.", meta.version),
+                },
+                _ => updater::UpdateState::idle(),
+            };
             app.manage(AppState {
-                _session_lock: session_lock, models_dir, dictation: dictation.clone(), desktop: native.clone(), desktop_error, shutting_down: AtomicBool::new(false), exit_ready: AtomicBool::new(false), quick_generation: AtomicU64::new(0), quick_request: std::sync::Mutex::new(None), quick_placement_gate: tokio::sync::Mutex::new(()), quick_cancel: tokio_util::sync::CancellationToken::new(), quick_tasks: tokio_util::task::TaskTracker::new() });
+                _session_lock: session_lock, models_dir, dictation: dictation.clone(), desktop: native.clone(), desktop_error, shutting_down: AtomicBool::new(false), exit_ready: AtomicBool::new(false), quick_generation: AtomicU64::new(0), quick_request: std::sync::Mutex::new(None), quick_placement_gate: tokio::sync::Mutex::new(()), quick_cancel: tokio_util::sync::CancellationToken::new(), quick_tasks: tokio_util::task::TaskTracker::new(), update_state: std::sync::Mutex::new(initial_update) });
+            let update_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                let _ = run_update_check(&update_handle).await;
+            });
             let status = MenuItem::with_id(app, "status", "Feder: Ready", false, None::<&str>)?;
             let settings_item = MenuItem::with_id(app, "settings", "Open Feder", true, None::<&str>)?;
             let cancel = MenuItem::with_id(app, "cancel", "Cancel dictation", false, None::<&str>)?;
