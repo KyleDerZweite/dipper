@@ -1,6 +1,7 @@
 //! Coordinates the accepted raw chain. Native and UI implementations stay outside it.
 use crate::{
     capture::{CaptureProvider, CaptureStop, NativeCaptureProvider},
+    cleanup::{CleanupResult, CleanupRuntime},
     dictionary::{self, Rule},
     journal::Journal,
     protocol::{AudioSource, JobIdentity},
@@ -123,6 +124,7 @@ pub struct Dictation {
     journal: Arc<Journal>,
     capture: Arc<dyn CaptureProvider>,
     insertion: Arc<dyn Insertion>,
+    cleanup: Arc<CleanupRuntime>,
     worker: PathBuf,
     settings_path: PathBuf,
     settings: Mutex<Settings>,
@@ -161,10 +163,12 @@ impl Dictation {
     ) -> Arc<Self> {
         let (state, _) = watch::channel(DictationSnapshot::default());
         let (audio_level, _) = watch::channel(0.0);
+        let cleanup = Arc::new(CleanupRuntime::new(journal.data_dir().to_path_buf()));
         Arc::new(Self {
             journal,
             capture,
             insertion,
+            cleanup,
             worker,
             settings_path,
             settings: Mutex::new(settings),
@@ -190,6 +194,9 @@ impl Dictation {
     }
     pub fn journal(&self) -> Arc<Journal> {
         self.journal.clone()
+    }
+    pub fn cleanup_runtime(&self) -> Arc<CleanupRuntime> {
+        self.cleanup.clone()
     }
     pub fn dictionary(&self) -> Result<Vec<Rule>> {
         dictionary::load(&self.settings_path.with_file_name("dictionary.json"))
@@ -284,7 +291,7 @@ impl Dictation {
                 let outcome = this
                     .await_worker(generation, &worker, &CancellationToken::new())
                     .await;
-                let _ = this.record_attempt(outcome.identity.attempt_id, &outcome);
+                let _ = this.record_attempt(outcome.identity.attempt_id, &outcome, None);
             }
             match &result {
                 Ok((detail, _)) => this.finish(generation, detail, false),
@@ -450,7 +457,7 @@ impl Dictation {
                     .await_worker(generation, &worker, &CancellationToken::new())
                     .await;
                 if result.is_err() {
-                    let _ = this.record_attempt(outcome.identity.attempt_id, &outcome);
+                    let _ = this.record_attempt(outcome.identity.attempt_id, &outcome, None);
                 }
             }
             match result {
@@ -658,7 +665,7 @@ impl Dictation {
                     let outcome = self
                         .await_worker(generation, worker, &CancellationToken::new())
                         .await;
-                    self.record_attempt(attempt_id, &outcome)?;
+                    self.record_attempt(attempt_id, &outcome, None)?;
                 }
                 return Err(match other {
                     Ok(Err(error)) => error,
@@ -727,7 +734,7 @@ impl Dictation {
                     let outcome = self
                         .await_worker(generation, worker, &CancellationToken::new())
                         .await;
-                    self.record_attempt(attempt_id, &outcome)?;
+                    self.record_attempt(attempt_id, &outcome, None)?;
                 }
                 target_task.abort();
                 return Err(error);
@@ -754,7 +761,7 @@ impl Dictation {
             let outcome = self
                 .await_worker(generation, &worker, &CancellationToken::new())
                 .await;
-            self.record_attempt(attempt_id, &outcome)?;
+            self.record_attempt(attempt_id, &outcome, None)?;
             target_task.abort();
             if matches!(capture_result.state.as_str(), "failed" | "interrupted")
                 || !capture_result.persisted
@@ -794,7 +801,10 @@ impl Dictation {
             })
             .await?;
         let outcome = self.await_worker(generation, &worker, &canceled).await;
-        let processed = self.record_attempt(attempt_id, &outcome)?;
+        let cleanup_outcome = self
+            .run_cleanup_if_enabled(generation, &settings.cleanup, &outcome, &canceled)
+            .await;
+        let processed = self.record_attempt(attempt_id, &outcome, cleanup_outcome)?;
         if !target_done {
             let result = tokio::time::timeout(Duration::from_secs(12), &mut target_task.0)
                 .await
@@ -869,10 +879,66 @@ impl Dictation {
             .finish_insertion(insertion_id, delivery, stage, details)?;
         Ok(result.detail)
     }
+    async fn run_cleanup_if_enabled(
+        &self,
+        generation: u64,
+        cleanup_settings: &crate::settings::CleanupSettings,
+        outcome: &crate::recognition::RecognitionOutcome,
+        canceled: &CancellationToken,
+    ) -> Option<std::result::Result<CleanupResult, String>> {
+        if !cleanup_settings.enabled
+            || outcome.status != RecognitionStatus::Succeeded
+            || canceled.is_cancelled()
+        {
+            return None;
+        }
+        let raw = outcome.raw_transcript.as_deref()?.trim();
+        if raw.is_empty() {
+            return None;
+        }
+        let is_local = !matches!(
+            cleanup_settings.provider,
+            crate::settings::CleanupProviderKind::OpenAiCompat
+        );
+        self.publish(
+            generation,
+            "Cleaning up",
+            if is_local {
+                "Refining transcript locally."
+            } else {
+                "Refining transcript."
+            },
+            true,
+            false,
+            false,
+        );
+        let mut terms: Vec<String> = if is_local {
+            self.dictionary()
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|r| !r.examples.trim().is_empty())
+                .map(|r| r.replacement.trim().to_string())
+                .filter(|t| !t.is_empty())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        terms.sort();
+        terms.dedup();
+        match self
+            .cleanup
+            .cleanup(cleanup_settings, raw, terms, canceled.clone())
+            .await
+        {
+            Ok(result) => Some(Ok(result)),
+            Err(error) => Some(Err(error.to_string())),
+        }
+    }
     fn record_attempt(
         &self,
         id: uuid::Uuid,
         outcome: &crate::recognition::RecognitionOutcome,
+        cleanup_outcome: Option<std::result::Result<CleanupResult, String>>,
     ) -> Result<Option<String>> {
         let state = match outcome.status {
             RecognitionStatus::Succeeded => "complete",
@@ -885,13 +951,32 @@ impl Dictation {
             "release_to_result_ms".into(),
             json!(self.release_elapsed_ms(outcome.identity.generation)),
         );
-        let processed = match (
-            outcome.status == RecognitionStatus::Succeeded,
-            outcome.raw_transcript.as_deref(),
-        ) {
-            (true, Some(raw)) => self
+        let cleaned_text = match &cleanup_outcome {
+            Some(Ok(res)) => {
+                details["cleanup"] = json!({
+                    "provider": res.provider,
+                    "model": res.model,
+                    "version": res.version,
+                    "elapsed_ms": res.elapsed_ms,
+                    "fallback": false,
+                });
+                Some(res.text.as_str())
+            }
+            Some(Err(err)) => {
+                details["cleanup"] = json!({
+                    "fallback": true,
+                    "error": err,
+                });
+                None
+            }
+            None => None,
+        };
+        let base_text = cleaned_text.or(outcome.raw_transcript.as_deref());
+        let processed = match (outcome.status == RecognitionStatus::Succeeded, base_text) {
+            (true, Some(text)) => self
                 .dictionary()
-                .and_then(|rules| dictionary::apply(&rules, raw)),
+                .and_then(|rules| dictionary::apply(&rules, text))
+                .map(|dict_out| dict_out.or_else(|| cleaned_text.map(str::to_string))),
             _ => Ok(None),
         };
         match &processed {
@@ -1028,7 +1113,7 @@ impl Dictation {
                 .await_worker(generation, &worker, &CancellationToken::new())
                 .await;
             *worker_slot.lock().unwrap() = None;
-            let _ = self.record_attempt(attempt_id, &outcome);
+            let _ = self.record_attempt(attempt_id, &outcome, None);
             return Err((
                 "Recognition canceled. Original audio was preserved; no insertion.".into(),
                 false,
@@ -1049,8 +1134,11 @@ impl Dictation {
         }
         let outcome = self.await_worker(generation, &worker, &canceled).await;
         *worker_slot.lock().unwrap() = None;
+        let cleanup_outcome = self
+            .run_cleanup_if_enabled(generation, &settings.cleanup, &outcome, &canceled)
+            .await;
         let processed = self
-            .record_attempt(attempt_id, &outcome)
+            .record_attempt(attempt_id, &outcome, cleanup_outcome)
             .map_err(|e| (format!("{e:#}"), true))?;
         if canceled.is_cancelled() || outcome.status == RecognitionStatus::Canceled {
             return Err((

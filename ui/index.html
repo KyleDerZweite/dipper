@@ -290,6 +290,90 @@
                 </div>
               </section>
 
+              <section class="card settings-card" id="cleanup-settings-card">
+                <div class="settings-section-head">
+                  <div>
+                    <h2 class="section-heading">Text cleanup</h2>
+                    <p class="section-subtitle">Optional post-ASR cleanup for punctuation, filler words, and spoken self-corrections. Falls back to raw transcript on error.</p>
+                  </div>
+                </div>
+                <div class="field">
+                  <label class="checkbox-row" for="cleanup-enabled">
+                    <input id="cleanup-enabled" type="checkbox">
+                    <span>Enable transcript cleanup</span>
+                  </label>
+                </div>
+                <div class="field">
+                  <label for="cleanup-provider">Cleanup provider</label>
+                  <select id="cleanup-provider">
+                    <option value="managed_federfine">Recommended: federfine-0.8b (Managed GGUF)</option>
+                    <option value="ollama">Local Ollama</option>
+                    <option value="custom_gguf">Custom local GGUF</option>
+                    <option value="open_ai_compat">OpenAI-compatible endpoint</option>
+                  </select>
+                </div>
+
+                <div id="cleanup-panel-managed" class="field">
+                  <label for="cleanup-managed-variant">Recommended model variant</label>
+                  <select id="cleanup-managed-variant">
+                    <option value="q4_k_m">federfine-0.8b Q4_K_M (~510 MB, recommended)</option>
+                    <option value="q8_0">federfine-0.8b Q8_0 (~775 MB)</option>
+                  </select>
+                  <div class="model-download-row">
+                    <button id="cleanup-download" type="button" class="secondary-button">Download / Update federfine-0.8b</button>
+                    <button id="cleanup-check-update" type="button" class="quiet-button">Check HF updates</button>
+                    <button id="cleanup-cancel-download" type="button" class="text-button" hidden>Cancel</button>
+                    <span id="cleanup-download-status" class="field-help" role="status"></span>
+                  </div>
+                  <progress id="cleanup-download-progress" class="model-download-progress" max="1000" value="0" hidden></progress>
+                  <p class="field-help">Fetched from <span class="mono-inline">KyleDerErste/federfine-0.8b</span> with SHA-256 verification and release-tag updates.</p>
+                </div>
+
+                <div id="cleanup-panel-ollama" class="field" hidden>
+                  <label for="cleanup-ollama-url">Ollama base URL</label>
+                  <input id="cleanup-ollama-url" value="http://127.0.0.1:11434" spellcheck="false" placeholder="http://127.0.0.1:11434">
+                  <div class="field-label" style="margin-top:8px;">
+                    <label for="cleanup-ollama-model">Ollama model</label>
+                    <button id="cleanup-ollama-refresh" type="button" class="text-button">Refresh models</button>
+                  </div>
+                  <select id="cleanup-ollama-model">
+                    <option value="">Select a local Ollama model…</option>
+                  </select>
+                  <label for="cleanup-ollama-contract" style="margin-top:8px;">Prompt contract</label>
+                  <select id="cleanup-ollama-contract">
+                    <option value="standard_chat">Standard cleanup prompt (Qwen3.5, Llama, etc.)</option>
+                    <option value="federfine_json">federfine JSON line contract</option>
+                  </select>
+                </div>
+
+                <div id="cleanup-panel-custom-gguf" class="field" hidden>
+                  <label for="cleanup-custom-path">Custom GGUF model path</label>
+                  <input id="cleanup-custom-path" class="path-input" spellcheck="false" placeholder="/path/to/model.gguf">
+                  <label for="cleanup-custom-contract" style="margin-top:8px;">Prompt contract</label>
+                  <select id="cleanup-custom-contract">
+                    <option value="federfine_json">federfine JSON line contract</option>
+                    <option value="standard_chat">Standard cleanup prompt</option>
+                  </select>
+                </div>
+
+                <div id="cleanup-panel-openai" class="field" hidden>
+                  <label for="cleanup-openai-url">Base URL</label>
+                  <input id="cleanup-openai-url" spellcheck="false" placeholder="http://127.0.0.1:8080/v1">
+                  <label for="cleanup-openai-model" style="margin-top:8px;">Model name</label>
+                  <input id="cleanup-openai-model" spellcheck="false" placeholder="gpt-4o-mini">
+                  <label for="cleanup-openai-key-env" style="margin-top:8px;">API key environment variable (optional)</label>
+                  <input id="cleanup-openai-key-env" spellcheck="false" placeholder="OPENAI_API_KEY">
+                  <p class="field-help">Secrets are never saved to <span class="mono-inline">settings.json</span>; enter only the environment variable name.</p>
+                </div>
+
+                <div class="field field-last">
+                  <div class="model-download-row">
+                    <button id="cleanup-test" type="button" class="secondary-button">Test cleanup</button>
+                    <span id="cleanup-test-status" class="field-help" role="status"></span>
+                  </div>
+                </div>
+              </section>
+
               <section class="card settings-card">
                 <div class="settings-section-head">
                   <div>

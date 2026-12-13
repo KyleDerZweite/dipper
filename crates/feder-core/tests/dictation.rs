@@ -301,6 +301,7 @@ impl Fixture {
             model_path: root.join("model.bin"),
             native_lib_dir: root.to_owned(),
             preferred_hold: "F2".into(),
+            cleanup: Default::default(),
         };
         let dictation = Dictation::with_capture(
             journal.clone(),
