@@ -1,7 +1,5 @@
 use feder_core::{
-    cleanup::{
-        CleanupRuntime, format_federfine_prompt, format_standard_user_message,
-    },
+    cleanup::{CleanupRuntime, format_federfine_prompt, format_standard_user_message},
     settings::{CleanupProviderKind, CleanupSettings, Settings},
 };
 use std::path::PathBuf;
@@ -46,7 +44,10 @@ fn cleanup_settings_defaults_and_validation() {
     std::fs::write(&path, legacy.to_string()).unwrap();
     let loaded = Settings::load(&path, store.path()).unwrap();
     assert!(!loaded.cleanup.enabled);
-    assert_eq!(loaded.cleanup.provider, CleanupProviderKind::ManagedFederfine);
+    assert_eq!(
+        loaded.cleanup.provider,
+        CleanupProviderKind::ManagedFederfine
+    );
     assert_eq!(loaded.cleanup.managed.variant, "q4_k_m");
 
     // Invalid variant is rejected.

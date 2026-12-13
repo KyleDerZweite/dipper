@@ -150,16 +150,17 @@ async fn fetch_file_lfs_meta(
     Ok((size, sha256))
 }
 
-pub async fn check_update(data_dir: &Path, variant: &str) -> Result<CleanupModelUpdateInfo, String> {
+pub async fn check_update(
+    data_dir: &Path,
+    variant: &str,
+) -> Result<CleanupModelUpdateInfo, String> {
     let client = hf_client()?;
     let latest_tag = fetch_latest_tag(&client).await?;
     let file_name = federfine_file_name(variant).to_string();
     let (size_bytes, sha256) = fetch_file_lfs_meta(&client, &latest_tag, &file_name).await?;
     let current = status(data_dir, variant);
     let update_available = match (&current.installed_tag, current.downloaded) {
-        (Some(installed), true) => {
-            parse_semver_tag(&latest_tag) > parse_semver_tag(installed)
-        }
+        (Some(installed), true) => parse_semver_tag(&latest_tag) > parse_semver_tag(installed),
         _ => true,
     };
     Ok(CleanupModelUpdateInfo {

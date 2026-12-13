@@ -166,7 +166,10 @@ impl CleanupSettings {
             "managed cleanup variant must be q4_k_m or q8_0"
         );
         if let Some(bin) = &self.managed.runtime_bin {
-            ensure!(bin.is_absolute(), "cleanup runtime binary path must be absolute");
+            ensure!(
+                bin.is_absolute(),
+                "cleanup runtime binary path must be absolute"
+            );
         }
         if !self.ollama.base_url.trim().is_empty() {
             ensure!(

@@ -73,7 +73,11 @@ pub fn format_standard_user_message(raw: &str, terms: &[String]) -> String {
     if terms.is_empty() {
         raw.to_string()
     } else {
-        format!("Preferred terms: {}\n\nTranscript:\n{}", terms.join(", "), raw)
+        format!(
+            "Preferred terms: {}\n\nTranscript:\n{}",
+            terms.join(", "),
+            raw
+        )
     }
 }
 
@@ -182,7 +186,10 @@ impl CleanupProvider for OllamaProvider {
     }
 
     async fn health_check(&self) -> Result<String> {
-        ensure!(!self.model.is_empty(), "Select an Ollama model in Settings.");
+        ensure!(
+            !self.model.is_empty(),
+            "Select an Ollama model in Settings."
+        );
         let models = list_ollama_models(&self.base_url).await?;
         if models.iter().any(|m| m == &self.model) {
             Ok(format!("Ollama ready ({})", self.model))
@@ -350,7 +357,10 @@ impl CleanupProvider for OpenAiCompatProvider {
     }
 
     async fn health_check(&self) -> Result<String> {
-        ensure!(!self.base_url.is_empty(), "Set an OpenAI-compatible base URL.");
+        ensure!(
+            !self.base_url.is_empty(),
+            "Set an OpenAI-compatible base URL."
+        );
         ensure!(!self.model.is_empty(), "Set a model name.");
         let api_key = self.resolve_api_key()?;
         let client = build_http_client(Duration::from_secs(5))?;
@@ -358,7 +368,10 @@ impl CleanupProvider for OpenAiCompatProvider {
         if let Some(key) = api_key {
             req = req.bearer_auth(key);
         }
-        let resp = req.send().await.context("reach OpenAI-compatible endpoint")?;
+        let resp = req
+            .send()
+            .await
+            .context("reach OpenAI-compatible endpoint")?;
         ensure!(
             resp.status().is_success(),
             "Endpoint /models returned HTTP {}",
@@ -372,7 +385,10 @@ impl CleanupProvider for OpenAiCompatProvider {
         req: &CleanupRequest,
         cancel: CancellationToken,
     ) -> Result<CleanupResult> {
-        ensure!(!self.base_url.is_empty(), "No OpenAI-compatible base URL set.");
+        ensure!(
+            !self.base_url.is_empty(),
+            "No OpenAI-compatible base URL set."
+        );
         ensure!(!self.model.is_empty(), "No OpenAI-compatible model set.");
         let started = Instant::now();
         let api_key = self.resolve_api_key()?;
@@ -383,15 +399,16 @@ impl CleanupProvider for OpenAiCompatProvider {
             let text = match req.contract {
                 PromptContract::FederfineJson => {
                     let prompt = format_federfine_prompt(&req.raw_text, &req.terms);
-                    let mut http_req = client
-                        .post(format!("{}/completions", self.base_url))
-                        .json(&json!({
-                            "model": self.model,
-                            "prompt": prompt,
-                            "temperature": 0.0,
-                            "max_tokens": max_tokens,
-                            "stream": false,
-                        }));
+                    let mut http_req =
+                        client
+                            .post(format!("{}/completions", self.base_url))
+                            .json(&json!({
+                                "model": self.model,
+                                "prompt": prompt,
+                                "temperature": 0.0,
+                                "max_tokens": max_tokens,
+                                "stream": false,
+                            }));
                     if let Some(key) = &api_key {
                         http_req = http_req.bearer_auth(key);
                     }
@@ -401,9 +418,11 @@ impl CleanupProvider for OpenAiCompatProvider {
                         "Endpoint /completions failed with HTTP {}",
                         resp.status()
                     );
-                    let body: serde_json::Value = resp.json().await.context("decode /completions")?;
+                    let body: serde_json::Value =
+                        resp.json().await.context("decode /completions")?;
                     ensure!(
-                        body.pointer("/choices/0/finish_reason").and_then(|v| v.as_str())
+                        body.pointer("/choices/0/finish_reason")
+                            .and_then(|v| v.as_str())
                             != Some("length"),
                         "Endpoint cleanup output was truncated at token limit"
                     );
@@ -439,7 +458,8 @@ impl CleanupProvider for OpenAiCompatProvider {
                     let body: serde_json::Value =
                         resp.json().await.context("decode /chat/completions")?;
                     ensure!(
-                        body.pointer("/choices/0/finish_reason").and_then(|v| v.as_str())
+                        body.pointer("/choices/0/finish_reason")
+                            .and_then(|v| v.as_str())
                             != Some("length"),
                         "Endpoint cleanup output was truncated at token limit"
                     );
@@ -530,11 +550,7 @@ impl CleanupRuntime {
         )
     }
 
-    async fn ensure_llama_server(
-        &self,
-        runtime_bin: &Path,
-        model_path: &Path,
-    ) -> Result<u16> {
+    async fn ensure_llama_server(&self, runtime_bin: &Path, model_path: &Path) -> Result<u16> {
         let mut slot = self.llama_server.lock().await;
         if let Some(existing) = slot.as_mut() {
             let alive = existing.child.try_wait().ok().flatten().is_none();
@@ -633,8 +649,10 @@ impl CleanupRuntime {
                         "llama-server /completion failed with HTTP {}",
                         resp.status()
                     );
-                    let body: serde_json::Value =
-                        resp.json().await.context("decode llama-server /completion")?;
+                    let body: serde_json::Value = resp
+                        .json()
+                        .await
+                        .context("decode llama-server /completion")?;
                     ensure!(
                         body.get("truncated").and_then(|v| v.as_bool()) != Some(true)
                             && body.get("stopped_limit").and_then(|v| v.as_bool()) != Some(true),
@@ -672,7 +690,8 @@ impl CleanupRuntime {
                         .await
                         .context("decode llama-server /v1/chat/completions")?;
                     ensure!(
-                        body.pointer("/choices/0/finish_reason").and_then(|v| v.as_str())
+                        body.pointer("/choices/0/finish_reason")
+                            .and_then(|v| v.as_str())
                             != Some("length"),
                         "llama-server cleanup output was truncated at token limit"
                     );
@@ -683,7 +702,10 @@ impl CleanupRuntime {
                         .to_string()
                 }
             };
-            ensure!(!text.is_empty(), "llama-server returned empty cleanup output");
+            ensure!(
+                !text.is_empty(),
+                "llama-server returned empty cleanup output"
+            );
             Ok::<String, anyhow::Error>(text)
         };
 
@@ -714,7 +736,8 @@ impl CleanupRuntime {
                     "Recommended model federfine-0.8b ({}) is not downloaded yet.",
                     settings.managed.variant
                 );
-                let _bin = self.resolve_llama_server_bin(settings.managed.runtime_bin.as_deref())?;
+                let _bin =
+                    self.resolve_llama_server_bin(settings.managed.runtime_bin.as_deref())?;
                 let tag = load_installed_manifest(&self.data_dir, &settings.managed.variant)
                     .map(|m| m.tag)
                     .unwrap_or_else(|| "local".into());
@@ -742,7 +765,8 @@ impl CleanupRuntime {
                     "Custom GGUF model file not found: {}",
                     path.display()
                 );
-                let _bin = self.resolve_llama_server_bin(settings.managed.runtime_bin.as_deref())?;
+                let _bin =
+                    self.resolve_llama_server_bin(settings.managed.runtime_bin.as_deref())?;
                 let name = path
                     .file_name()
                     .and_then(|n| n.to_str())
