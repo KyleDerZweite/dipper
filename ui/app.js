@@ -1411,6 +1411,45 @@
     call("cancel_model_download").catch(() => {})
   );
 
+  function renderUpdateState(state) {
+    const statusEl = $("update-status");
+    const checkBtn = $("check-updates");
+    const restartBtn = $("restart-to-update");
+    if (!statusEl || !checkBtn || !restartBtn || !state) return;
+    checkBtn.disabled = state.status === "checking" || state.status === "downloading";
+    restartBtn.hidden = state.status !== "ready";
+    statusEl.textContent = state.message || `Current version: v${state.current_version}`;
+  }
+
+  $("autostart-toggle")?.addEventListener("change", async (event) => {
+    const checkbox = event.currentTarget;
+    try {
+      const enabled = await call("set_autostart", { enabled: checkbox.checked });
+      checkbox.checked = Boolean(enabled);
+      feedback(enabled ? "Autostart enabled." : "Autostart disabled.", false);
+    } catch (error) {
+      checkbox.checked = !checkbox.checked;
+      feedback(String(error), true);
+    }
+  });
+
+  $("check-updates")?.addEventListener("click", async () => {
+    try {
+      const state = await call("check_for_updates");
+      renderUpdateState(state);
+    } catch (error) {
+      feedback(String(error), true);
+    }
+  });
+
+  $("restart-to-update")?.addEventListener("click", async () => {
+    try {
+      await call("restart_to_update");
+    } catch (error) {
+      feedback(String(error), true);
+    }
+  });
+
   async function initialize() {
     await window.__TAURI__?.event.listen("navigate-view", (event) => {
       if (Object.hasOwn(titles, event.payload)) {
@@ -1432,6 +1471,14 @@
       bar.value = Math.min(1000, Math.round((downloaded / total) * 1000));
       $("model-download-status").textContent = `${F.formatBytes(downloaded)} / ${F.formatBytes(total)}`;
     });
+    await window.__TAURI__?.event.listen("feder:update", (event) => {
+      renderUpdateState(event.payload);
+    });
+    call("get_autostart").then((enabled) => {
+      const checkbox = $("autostart-toggle");
+      if (checkbox) checkbox.checked = Boolean(enabled);
+    }).catch(() => {});
+    call("get_update_status").then(renderUpdateState).catch(() => {});
 
     savedSettings = await call("get_settings");
     selectedModelProfile = savedSettings.model_profile || "large_v3_turbo_q8_0";
