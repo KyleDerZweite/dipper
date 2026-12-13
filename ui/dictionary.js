@@ -5,67 +5,35 @@ window.FederDictionary = (call) => {
   const fields = $("dictionary-fields");
   const status = $("dictionary-status");
   const save = $("save-dictionary");
-  const sample = $("dictionary-sample");
-  const result = $("dictionary-result");
   let suggestions = [];
-  let previewTimer;
-  let revision = 0;
   let saved = null;
   let saving = false;
   let busy = false;
 
   function values() {
-    return Array.from(rows.children, (row) => ({
-      heard: row.querySelector("[name=heard]").value.trim(),
-      replacement: row.querySelector("[name=replacement]").value.trim(),
-      examples: row.querySelector("[name=examples]").value.trim(),
-      exceptions: row.querySelector("[name=exceptions]").value.trim(),
-    }));
+    return Array.from(rows.children, (row) => row.querySelector("[name=term]").value.trim());
   }
-
-  function preview() {
-    clearTimeout(previewTimer);
-    const current = ++revision;
-    result.textContent = "";
-    if (!sample.value || !rows.children.length) return;
-    previewTimer = setTimeout(async () => {
-      try {
-        const output = await call("preview_dictionary", { rules: values(), text: sample.value });
-        if (revision === current) result.textContent = output === sample.value ? "Unchanged" : output;
-      } catch (error) {
-        if (revision === current) result.textContent = String(error);
-      }
-    }, 160);
-  }
-  sample.addEventListener("input", preview);
 
   function sync() {
-    const rules = values();
+    const terms = values();
     fields.disabled = saved === null || saving || busy;
-    save.disabled = JSON.stringify(rules) === JSON.stringify(saved);
-    $("dictionary-test").hidden = !rules.length;
-    $("dictionary-empty").hidden = rules.length > 0;
-    $("dictionary-columns").hidden = !rules.length;
+    save.disabled = JSON.stringify(terms) === JSON.stringify(saved);
+    $("dictionary-empty").hidden = terms.length > 0;
     for (const button of suggestions) {
-      button.disabled = rules.some((rule) => rule.heard.toLowerCase() === button.dataset.heard);
+      button.disabled = terms.some((t) => t.toLowerCase() === button.dataset.term.toLowerCase());
     }
     $("dictionary-suggestions").hidden = suggestions.every((button) => button.disabled);
   }
 
   function edited() {
     sync();
-    preview();
     status.textContent = save.disabled ? "" : "Unsaved changes";
   }
 
-  function append({ heard = "", replacement = "", examples = "", exceptions = "" } = {}) {
+  function append(term = "") {
     const row = $("dictionary-row").content.firstElementChild.cloneNode(true);
-    const input = row.querySelector("[name=heard]");
-    input.value = heard;
-    row.querySelector("[name=examples]").value = examples;
-    row.querySelector("[name=exceptions]").value = exceptions;
-    row.querySelector("details").open = !examples;
-    row.querySelector("[name=replacement]").value = replacement;
+    const input = row.querySelector("[name=term]");
+    input.value = term;
     row.querySelector("button").addEventListener("click", () => {
       const next = row.nextElementSibling || row.previousElementSibling;
       row.remove();
@@ -76,12 +44,11 @@ window.FederDictionary = (call) => {
     return input;
   }
 
-  function render(rules) {
-    if (!Array.isArray(rules)) throw new Error("Dictionary unavailable.");
-    saved = rules;
+  function render(terms) {
+    if (!Array.isArray(terms)) throw new Error("Dictionary unavailable.");
+    saved = terms;
     rows.replaceChildren();
-    rules.forEach(append);
-    preview();
+    terms.forEach(append);
     sync();
   }
 
@@ -91,15 +58,15 @@ window.FederDictionary = (call) => {
     input.focus();
   });
   rows.addEventListener("input", edited);
-  function preset(rule) {
+
+  function preset(term) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "secondary-button";
-    button.dataset.heard = rule.heard;
-    button.textContent = rule.heard + " → " + rule.replacement;
+    button.dataset.term = term;
+    button.textContent = "+ " + term;
     button.addEventListener("click", () => {
-      const input = append(rule);
-      if (!sample.value) sample.value = rule.examples.split(";")[0] + ". " + rule.exceptions.split(";")[0] + ".";
+      const input = append(term);
       edited();
       input.focus();
     });
@@ -109,22 +76,15 @@ window.FederDictionary = (call) => {
   $("dictionary-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (fields.disabled || save.disabled) return;
-    const rules = values();
-    const missing = rules.findIndex((r) => !r.examples);
-    if (missing >= 0) {
-      const row = rows.children[missing];
-      row.querySelector("details").open = true;
-      row.querySelector("textarea").focus();
-      status.textContent = "Add an example with the heard word.";
-      return;
-    }
+    const terms = values().filter((t) => t.length > 0);
     saving = true;
     sync();
-    status.textContent = "Saving…";
+    status.textContent = "Saving dictionary…";
     try {
-      await call("save_dictionary", { rules });
-      render(rules);
-      status.textContent = "Saved for new transcriptions.";
+      await call("save_dictionary", { terms });
+      const reloaded = await call("get_dictionary");
+      render(reloaded);
+      status.textContent = "Dictionary saved. Terms apply to the next local cleanup.";
     } catch (error) {
       status.textContent = String(error);
     } finally {
@@ -134,26 +94,31 @@ window.FederDictionary = (call) => {
   });
 
   async function load() {
+    $("reload-dictionary").hidden = true;
+    status.textContent = "Loading dictionary…";
     try {
-      const [rules, presets] = await Promise.all([call("get_dictionary"), call("dictionary_suggestions")]);
-      suggestions = presets.map(preset);
+      const [terms, presetList] = await Promise.all([
+        call("get_dictionary"),
+        call("dictionary_suggestions"),
+      ]);
+      suggestions = presetList.map(preset);
       $("dictionary-presets").replaceChildren(...suggestions);
-      render(rules);
+      render(terms);
       status.textContent = "";
     } catch (error) {
+      saved = null;
+      sync();
       status.textContent = String(error);
       $("reload-dictionary").hidden = false;
     }
   }
-  $("reload-dictionary").addEventListener("click", () => {
-    $("reload-dictionary").hidden = true;
-    load();
-  });
-  load();
+
+  $("reload-dictionary").addEventListener("click", load);
   return {
-    setBusy(value) {
-      busy = value;
-      fields.disabled = saved === null || saving || busy;
+    load,
+    setBusy(nextBusy) {
+      busy = Boolean(nextBusy);
+      sync();
     },
   };
 };

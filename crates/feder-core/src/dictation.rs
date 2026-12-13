@@ -2,7 +2,7 @@
 use crate::{
     capture::{CaptureProvider, CaptureStop, NativeCaptureProvider},
     cleanup::{CleanupResult, CleanupRuntime},
-    dictionary::{self, Rule},
+    dictionary,
     journal::Journal,
     protocol::{AudioSource, JobIdentity},
     recognition::{
@@ -198,16 +198,16 @@ impl Dictation {
     pub fn cleanup_runtime(&self) -> Arc<CleanupRuntime> {
         self.cleanup.clone()
     }
-    pub fn dictionary(&self) -> Result<Vec<Rule>> {
+    pub fn dictionary(&self) -> Result<Vec<String>> {
         dictionary::load(&self.settings_path.with_file_name("dictionary.json"))
     }
-    pub fn save_dictionary(&self, rules: &[Rule]) -> Result<()> {
+    pub fn save_dictionary(&self, terms: &[String]) -> Result<()> {
         let active = self.active.lock().unwrap();
         ensure!(
             active.is_none() && !self.maintaining.load(Ordering::SeqCst),
             "Wait until dictation and cleanup finish to save the dictionary."
         );
-        dictionary::save(&self.settings_path.with_file_name("dictionary.json"), rules)
+        dictionary::save(&self.settings_path.with_file_name("dictionary.json"), terms)
     }
     pub fn save_settings(&self, settings: Settings) -> Result<()> {
         let active = self.active.lock().unwrap();
@@ -912,19 +912,11 @@ impl Dictation {
             false,
             false,
         );
-        let mut terms: Vec<String> = if is_local {
-            self.dictionary()
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|r| !r.examples.trim().is_empty())
-                .map(|r| r.replacement.trim().to_string())
-                .filter(|t| !t.is_empty())
-                .collect()
+        let terms = if is_local {
+            self.dictionary().unwrap_or_default()
         } else {
             Vec::new()
         };
-        terms.sort();
-        terms.dedup();
         match self
             .cleanup
             .cleanup(cleanup_settings, raw, terms, canceled.clone())
@@ -971,23 +963,17 @@ impl Dictation {
             }
             None => None,
         };
-        let base_text = cleaned_text.or(outcome.raw_transcript.as_deref());
-        let processed = match (outcome.status == RecognitionStatus::Succeeded, base_text) {
-            (true, Some(text)) => self
-                .dictionary()
-                .and_then(|rules| dictionary::apply(&rules, text))
-                .map(|dict_out| dict_out.or_else(|| cleaned_text.map(str::to_string))),
-            _ => Ok(None),
+        let processed = if outcome.status == RecognitionStatus::Succeeded {
+            cleaned_text.map(str::to_string)
+        } else {
+            None
         };
-        match &processed {
-            Ok(Some(text)) => details["processed_text"] = json!(text),
-            Err(error) => details["dictionary_error"] = json!(error.to_string()),
-            _ => {}
+        if let Some(text) = &processed {
+            details["processed_text"] = json!(text);
         }
         self.journal
             .finish_attempt(id, state, outcome.raw_transcript.as_deref(), details)?;
-        processed
-            .context("Dictionary failed. Original transcript saved in Journal. Nothing inserted.")
+        Ok(processed)
     }
     fn release_elapsed_ms(&self, generation: u64) -> Option<u64> {
         self.active

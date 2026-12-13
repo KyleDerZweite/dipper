@@ -9,7 +9,7 @@ use feder_core::{
     audio,
     capture::{Capture, CaptureDiagnostics, InputDevice},
     dictation::{Dictation, DictationSnapshot},
-    dictionary::{self, Rule},
+    dictionary,
     journal::Journal,
     protocol::{self, RecognitionModel},
     settings::Settings,
@@ -78,24 +78,18 @@ fn get_snapshot(state: State<'_, AppState>) -> DictationSnapshot {
     state.dictation.snapshot()
 }
 #[tauri::command]
-fn dictionary_suggestions() -> Vec<Rule> {
+fn dictionary_suggestions() -> Vec<String> {
     dictionary::suggestions()
 }
 #[tauri::command]
-fn preview_dictionary(rules: Vec<Rule>, text: String) -> Result<String, String> {
-    dictionary::apply(&rules, &text)
-        .map(|output| output.unwrap_or(text))
-        .map_err(|e| e.to_string())
-}
-#[tauri::command]
-fn get_dictionary(state: State<'_, AppState>) -> Result<Vec<Rule>, String> {
+fn get_dictionary(state: State<'_, AppState>) -> Result<Vec<String>, String> {
     state.dictation.dictionary().map_err(|e| e.to_string())
 }
 #[tauri::command]
-fn save_dictionary(state: State<'_, AppState>, rules: Vec<Rule>) -> Result<(), String> {
+fn save_dictionary(state: State<'_, AppState>, terms: Vec<String>) -> Result<(), String> {
     state
         .dictation
-        .save_dictionary(&rules)
+        .save_dictionary(&terms)
         .map_err(|e| e.to_string())
 }
 #[tauri::command]
@@ -176,21 +170,11 @@ async fn test_cleanup(
         cleanup.provider,
         feder_core::settings::CleanupProviderKind::OpenAiCompat
     );
-    let mut terms: Vec<String> = if is_local {
-        state
-            .dictation
-            .dictionary()
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|r| !r.examples.trim().is_empty())
-            .map(|r| r.replacement.trim().to_string())
-            .filter(|t| !t.is_empty())
-            .collect()
+    let terms = if is_local {
+        state.dictation.dictionary().unwrap_or_default()
     } else {
         Vec::new()
     };
-    terms.sort();
-    terms.dedup();
     state
         .dictation
         .cleanup_runtime()
@@ -1219,7 +1203,7 @@ fn main() -> Result<()> {
     let settings = Settings::load(&paths.settings, &paths.data)?;
     let journal = Arc::new(Journal::open(&paths.data, &paths.state)?);
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![dictionary_suggestions, preview_dictionary, get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, get_cleanup_model_status, check_cleanup_model_update, download_cleanup_model, cancel_cleanup_model_download, list_ollama_models, check_cleanup_health, test_cleanup, get_model_download, download_model, cancel_model_download, get_autostart, set_autostart, get_update_status, check_for_updates, restart_to_update, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, delete_recording, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
+        .invoke_handler(tauri::generate_handler![dictionary_suggestions, get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, get_cleanup_model_status, check_cleanup_model_update, download_cleanup_model, cancel_cleanup_model_download, list_ollama_models, check_cleanup_health, test_cleanup, get_model_download, download_model, cancel_model_download, get_autostart, set_autostart, get_update_status, check_for_updates, restart_to_update, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, delete_recording, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
         .setup(move |app| {
             let brand = app.default_window_icon().ok_or_else(|| anyhow::anyhow!("Embedded Feder logo missing"))?.clone();
             let tray_logo = small_logo(&brand);
