@@ -96,14 +96,28 @@ packager rebuilds the pinned native runtime and complete Rust workspace before
 copying artifacts, so a desktop-only build cannot mix stale helpers into a release:
 
 ```sh
-python3 scripts/package-release.py
+python3 scripts/package-release.py --sign
 ```
 
-Extract the generated `target/dist/feder-*.tar.gz`, verify its adjacent checksum,
-quit Feder while idle, then run the bundle's installer:
+`--sign` uses `minisign` (`sudo dnf install minisign`) with `~/.config/feder/signing.key`
+(or `FEDER_SIGNING_KEY` / `--signing-key <path>`) to sign both `release.json`
+inside the bundle (`release.json.minisig`) and the release tarball (`feder-*.tar.gz.minisig`).
+Omit `--sign` for unsigned local development builds.
+
+Verify a downloaded tarball before extraction using the pinned Feder public key:
 
 ```sh
-python3 /absolute/path/to/extracted-bundle/install.py
+minisign -Vm feder-*.tar.gz -P RWTbM+4u4H1qO7AqbNdvpq4kXm9xecdNXEiVCGZUm/2GBg6QKv4Nvz4x
+sha256sum -c feder-*.tar.gz.sha256
+```
+
+Extract the generated `target/dist/feder-*.tar.gz`, quit Feder while idle, then
+run the bundle's installer (`install.py` always verifies `release.json.minisig`
+against the pinned public key when present; pass `--require-signature` to refuse
+unsigned bundles):
+
+```sh
+python3 /absolute/path/to/extracted-bundle/install.py --require-signature
 ~/.local/bin/feder --version
 ~/.local/bin/feder --show
 ```
@@ -123,7 +137,9 @@ python3 ~/.local/opt/feder/current/install.py --recover
 ```
 
 For a first installation interrupted before current exists, use `install.py` from
-the extracted bundle with `--recover` instead. Checksums detect corruption; they
-do not authenticate a download. This local channel has no unattended downloader
-or signing key. The [release research](desktop-delivery-research.md) records
-current Tauri RPM support and its privilege/dependency-resolution tradeoffs.
+the extracted bundle with `--recover` instead. Checksums detect corruption;
+`minisign` signatures authenticate the release against the pinned Feder public
+key (`RWTbM+4u4H1qO7AqbNdvpq4kXm9xecdNXEiVCGZUm/2GBg6QKv4Nvz4x`). This local
+channel still has no unattended downloader or automatic updater. The
+[release research](desktop-delivery-research.md) records current Tauri RPM
+support and its privilege/dependency-resolution tradeoffs.

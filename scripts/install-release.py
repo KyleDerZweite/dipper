@@ -10,8 +10,11 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import subprocess
 import tempfile
 import uuid
+
+RELEASE_PUBLIC_KEY = 'RWTbM+4u4H1qO7AqbNdvpq4kXm9xecdNXEiVCGZUm/2GBg6QKv4Nvz4x'
 
 
 def atomic(path, data, mode=0o600):
@@ -81,10 +84,29 @@ def recover(prefix):
     return True
 
 
-def verify(bundle):
+def verify_signature(manifest_path, sig_path, public_key=RELEASE_PUBLIC_KEY):
+    if sig_path.is_symlink() or not sig_path.is_file() or sig_path.stat().st_size > 64 * 1024:
+        raise ValueError('Invalid release signature file')
+    if not shutil.which('minisign'):
+        raise ValueError('minisign is required to verify signed releases (install with: sudo dnf install minisign)')
+    result = subprocess.run(
+        ['minisign', '-V', '-q', '-P', public_key, '-m', str(manifest_path), '-x', str(sig_path)],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        raise ValueError('Invalid release signature')
+
+
+def verify(bundle, *, require_signature=False, public_key=RELEASE_PUBLIC_KEY):
     manifest_path = bundle / 'release.json'
     if manifest_path.stat().st_size > 1024 * 1024:
         raise ValueError('Oversized release manifest')
+    sig_path = bundle / 'release.json.minisig'
+    has_sig = sig_path.exists() or sig_path.is_symlink()
+    if has_sig:
+        verify_signature(manifest_path, sig_path, public_key=public_key)
+    elif require_signature:
+        raise ValueError('Release signature is required but release.json.minisig is missing')
     manifest = json.loads(manifest_path.read_text())
     if manifest.get('format') != 1 or manifest.get('journal_schema') != 1:
         raise ValueError('Unsupported release or Journal compatibility format')
@@ -114,7 +136,8 @@ def verify(bundle):
             if digest != row['sha256'] or stat.S_IMODE(path.stat().st_mode) != row['mode']:
                 raise ValueError(f'Checksum or permissions mismatch: {relative}')
     actual = {str(p.relative_to(bundle)) for p in bundle.rglob('*') if p.is_file() or p.is_symlink()}
-    if actual != expected | {'release.json'}:
+    allowed_meta = {'release.json', 'release.json.minisig'} if has_sig else {'release.json'}
+    if actual != expected | allowed_meta:
         raise ValueError('Release has missing or unlisted files')
     for row in manifest['files']:
         if 'link' in row and str(Path(row['path']).parent / row['link']) not in expected:
@@ -154,7 +177,8 @@ def activate(args):
             raise ValueError('Rollback needs a reviewed Journal compatibility contract')
     else:
         source = args.bundle.resolve()
-        metadata = verify(source)
+        require_sig = getattr(args, 'require_signature', False)
+        metadata = verify(source, require_signature=require_sig)
         target = releases / metadata['release_id']
         if target.exists():
             if verify(target) != metadata:
@@ -163,7 +187,7 @@ def activate(args):
             stage = Path(tempfile.mkdtemp(prefix='.staging-', dir=releases))
             try:
                 shutil.copytree(source, stage, dirs_exist_ok=True, symlinks=True)
-                verify(stage)
+                verify(stage, require_signature=require_sig)
                 for file in stage.rglob('*'):
                     if file.is_file() and not file.is_symlink():
                         with file.open('rb') as stream:
@@ -238,6 +262,7 @@ def main():
     parser.add_argument('--bin-dir', type=Path, default=home / '.local/bin')
     parser.add_argument('--rollback', action='store_true')
     parser.add_argument('--recover', action='store_true')
+    parser.add_argument('--require-signature', action='store_true')
     args = parser.parse_args()
     for name in ['prefix', 'data_dir', 'applications_dir', 'bin_dir']:
         path = getattr(args, name)
