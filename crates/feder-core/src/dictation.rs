@@ -300,6 +300,14 @@ impl Dictation {
             Err(join_err) => Err(join_err.into()),
         }
     }
+    /// Permanently deletes one journal entry (explicit user action only).
+    pub fn delete_recording(&self, recording_id: &str) -> Result<bool> {
+        ensure!(
+            !self.snapshot().busy && !self.maintaining.load(Ordering::SeqCst),
+            "Wait until dictation and cleanup finish before deleting entries."
+        );
+        self.journal.delete_recording(recording_id)
+    }
     pub fn reconcile_journal(&self) -> Result<crate::journal::RecoveryReport> {
         {
             let active = self.active.lock().unwrap();
