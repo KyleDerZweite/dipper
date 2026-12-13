@@ -14,4 +14,8 @@ if [[ "$revision" != 0c7be696371069e0baa2515ed7aa08d5a5473aa6 ]]; then
 fi
 cd "$root_dir"
 export FEDER_BUILD_REVISION="$(git rev-parse HEAD)"
+# tauri-build tracks the frontend directory by mtime; editing files inside it
+# does not bump the directory timestamp, so incremental builds can embed a
+# stale UI. Touching the config forces the build script (and asset embed) to rerun.
+touch apps/desktop/tauri.conf.json
 cargo build --locked --workspace "$@"
