@@ -160,12 +160,25 @@ async fn check_cleanup_health(
 }
 
 #[tauri::command]
+async fn ensure_cleanup_runtime(state: State<'_, AppState>) -> Result<String, String> {
+    let data_dir = state.dictation.journal().data_dir().to_path_buf();
+    let path = cleanup_models::ensure_llama_runtime(&data_dir).await?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
 async fn test_cleanup(
     state: State<'_, AppState>,
     cleanup: feder_core::settings::CleanupSettings,
     text: String,
 ) -> Result<feder_core::cleanup::CleanupResult, String> {
     cleanup.validate().map_err(|e| e.to_string())?;
+    if cleanup.provider == feder_core::settings::CleanupProviderKind::ManagedFederfine {
+        let data_dir = state.dictation.journal().data_dir().to_path_buf();
+        if !cleanup_models::llama_server_installed(&data_dir) {
+            cleanup_models::ensure_llama_runtime(&data_dir).await?;
+        }
+    }
     let is_local = !matches!(
         cleanup.provider,
         feder_core::settings::CleanupProviderKind::OpenAiCompat
@@ -1203,7 +1216,7 @@ fn main() -> Result<()> {
     let settings = Settings::load(&paths.settings, &paths.data)?;
     let journal = Arc::new(Journal::open(&paths.data, &paths.state)?);
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![dictionary_suggestions, get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, get_cleanup_model_status, check_cleanup_model_update, download_cleanup_model, cancel_cleanup_model_download, list_ollama_models, check_cleanup_health, test_cleanup, get_model_download, download_model, cancel_model_download, get_autostart, set_autostart, get_update_status, check_for_updates, restart_to_update, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, delete_recording, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
+        .invoke_handler(tauri::generate_handler![dictionary_suggestions, get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, get_cleanup_model_status, check_cleanup_model_update, download_cleanup_model, cancel_cleanup_model_download, ensure_cleanup_runtime, list_ollama_models, check_cleanup_health, test_cleanup, get_model_download, download_model, cancel_model_download, get_autostart, set_autostart, get_update_status, check_for_updates, restart_to_update, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, delete_recording, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
         .setup(move |app| {
             let brand = app.default_window_icon().ok_or_else(|| anyhow::anyhow!("Embedded Feder logo missing"))?.clone();
             let tray_logo = small_logo(&brand);

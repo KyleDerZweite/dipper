@@ -514,6 +514,16 @@
       binding = status.effective_binding || null;
       updatePrompt();
       renderSetupStatus(status);
+      const cleanupEl = $("cleanup-test-status");
+      if (cleanupEl && !cleanupEl.textContent.startsWith("OK (")) {
+        call("check_cleanup_health", { cleanup: readCleanupSettingsFromForm() })
+          .then((msg) => {
+            if (seq === setupCheckSeq) cleanupEl.textContent = msg;
+          })
+          .catch((err) => {
+            if (seq === setupCheckSeq) cleanupEl.textContent = `Setup needed: ${String(err)}`;
+          });
+      }
     } catch (error) {
       if (seq !== setupCheckSeq) return;
       const fallback = {
@@ -1646,6 +1656,14 @@
 
   $("cleanup-cancel-download")?.addEventListener("click", () => {
     call("cancel_cleanup_model_download").catch(() => {});
+  });
+
+  $("cleanup-ollama-model")?.addEventListener("change", (event) => {
+    const model = String(event.target.value || "").toLowerCase();
+    const contract = $("cleanup-ollama-contract");
+    if (contract && model.includes("federfine")) {
+      contract.value = "federfine_json";
+    }
   });
 
   $("cleanup-ollama-refresh")?.addEventListener("click", async () => {

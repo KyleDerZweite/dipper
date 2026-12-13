@@ -541,9 +541,11 @@ impl CleanupRuntime {
             );
             return Ok(bin.to_path_buf());
         }
-        let local_bin = self.data_dir.join("runtime/bin/llama-server");
-        if local_bin.is_file() {
-            return Ok(local_bin);
+        for rel in ["runtime/llama/llama-server", "runtime/bin/llama-server"] {
+            let local_bin = self.data_dir.join(rel);
+            if local_bin.is_file() {
+                return Ok(local_bin);
+            }
         }
         if let Ok(path_var) = std::env::var("PATH") {
             for dir in std::env::split_paths(&path_var) {
@@ -573,7 +575,17 @@ impl CleanupRuntime {
         let port = listener.local_addr()?.port();
         drop(listener);
 
-        let mut child = tokio::process::Command::new(runtime_bin)
+        let mut cmd = tokio::process::Command::new(runtime_bin);
+        if let Some(parent) = runtime_bin.parent() {
+            let mut paths = vec![parent.to_path_buf()];
+            if let Some(existing) = std::env::var_os("LD_LIBRARY_PATH") {
+                paths.extend(std::env::split_paths(&existing));
+            }
+            if let Ok(joined) = std::env::join_paths(paths) {
+                cmd.env("LD_LIBRARY_PATH", joined);
+            }
+        }
+        let mut child = cmd
             .arg("--host")
             .arg("127.0.0.1")
             .arg("--port")
