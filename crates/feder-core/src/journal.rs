@@ -938,6 +938,58 @@ impl Journal {
             })
             .collect()
     }
+    /// Permanently deletes one recording with its attempts, insertions,
+    /// retained audio, and attempt logs. Explicit user action only: nothing
+    /// calls this automatically. Returns false when the recording is unknown.
+    pub fn delete_recording(&self, recording_id: &str) -> Result<bool> {
+        let (audio_path, log_paths) = {
+            let mut connection = self.connection()?;
+            let transaction = connection.transaction()?;
+            let row = transaction
+                .query_row(
+                    "SELECT state,audio_path FROM recordings WHERE id=?1",
+                    [recording_id],
+                    |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+                )
+                .optional()?;
+            let Some((state, audio_path)) = row else {
+                return Ok(false);
+            };
+            ensure!(
+                state != "initializing" && state != "capturing",
+                "cannot delete a recording that is still capturing"
+            );
+            let mut log_statement =
+                transaction.prepare("SELECT log_path FROM attempts WHERE recording_id=?1")?;
+            let log_paths = log_statement
+                .query_map([recording_id], |r| r.get::<_, String>(0))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            drop(log_statement);
+            transaction.execute(
+                "DELETE FROM insertions WHERE attempt_id IN (SELECT id FROM attempts WHERE recording_id=?1)",
+                [recording_id],
+            )?;
+            transaction.execute("DELETE FROM attempts WHERE recording_id=?1", [recording_id])?;
+            transaction.execute("DELETE FROM recordings WHERE id=?1", [recording_id])?;
+            transaction.commit()?;
+            (audio_path, log_paths)
+        };
+        let files =
+            std::iter::once(audio_path.as_str()).chain(log_paths.iter().map(String::as_str));
+        for relative in files {
+            let base = if relative.starts_with("logs/") {
+                &self.inner.state_dir
+            } else {
+                &self.inner.data_dir
+            };
+            match fs::remove_file(base.join(relative)) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error).context("failed to remove deleted entry file"),
+            }
+        }
+        Ok(true)
+    }
     pub fn open_audio(&self, id: Uuid) -> Result<AudioArtifact> {
         let record = self.recording(id)?.context("unknown recording")?;
         ensure!(record.persisted, "recovery status is unpersisted");
