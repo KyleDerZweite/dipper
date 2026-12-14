@@ -2,16 +2,17 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const F = require("../ui/journal_format.js");
 
-test("MODEL_PROFILES defines the 4 exact Whisper profiles with Recommended Q8_0 first", () => {
+test("MODEL_PROFILES defines the 5 profiles with Parakeet Ultra first", () => {
   assert.deepEqual(
     F.MODEL_PROFILES.map((p) => p.id),
-    ["large_v3_turbo_q8_0", "large_v3_turbo_q5_0", "large_v3_turbo", "large_v3"]
+    ["parakeet_ultra_q8_0", "large_v3_turbo_q8_0", "large_v3_turbo_q5_0", "large_v3_turbo", "large_v3"]
   );
-  assert.equal(F.MODEL_PROFILES[0].badge, "Recommended · Efficient");
-  assert.equal(F.MODEL_PROFILES[0].metrics, "~874 MB · ~2.2 s med · ~156 MB RAM");
-  assert.equal(F.MODEL_PROFILES[1].badge, "Compact");
-  assert.equal(F.MODEL_PROFILES[2].badge, "Full Precision F16");
-  assert.equal(F.MODEL_PROFILES[3].badge, "Legacy Baseline");
+  assert.equal(F.MODEL_PROFILES[0].badge, "Fast · Code-Switching");
+  assert.equal(F.MODEL_PROFILES[0].metrics, "~740 MB · ~1.4 s med · ~175 MB RAM");
+  assert.equal(F.MODEL_PROFILES[1].badge, "Whisper · Efficient");
+  assert.equal(F.MODEL_PROFILES[2].badge, "Compact");
+  assert.equal(F.MODEL_PROFILES[3].badge, "Full Precision F16");
+  assert.equal(F.MODEL_PROFILES[4].badge, "Legacy Baseline");
 });
 
 test("duration, frame, byte, latency, and elapsed timer formatting", () => {

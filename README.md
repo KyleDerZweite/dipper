@@ -57,7 +57,7 @@ It is open source in case anyone wants to build something similar, borrow ideas,
 - [Desktop installation](docs/desktop-delivery.md) — Fedora packaging, installation, and rollback
 - [App design](docs/app-design.md) — architecture, module boundaries, and insertion contract ([cross-app insertion](docs/cross-app-insertion.md))
 - [Product & Journal](docs/product.md) — workflow, priorities, and [Journal requirements](docs/journal.md)
-- [Benchmarks & research](benchmark/README.md) — model evaluations and research notes in [`docs/`](docs/)
+- [Research notes](docs/) — model evaluations and research notes (benchmarks, datasets, and training live in `federfine`)
 - [Hex comparison](docs/hex-research.md) — replacements, processing fallback, Linux portals, and isolated Fedora KDE trial prerequisites
 - [Glossary](GLOSSARY.md) — shared domain terminology
 

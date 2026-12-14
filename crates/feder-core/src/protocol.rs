@@ -44,13 +44,20 @@ pub enum RecognitionModel {
     LargeV3TurboQ8_0,
     #[serde(rename = "large_v3_turbo_q5_0")]
     LargeV3TurboQ5_0,
+    #[serde(rename = "parakeet_ultra_q8_0")]
+    ParakeetUltraQ8_0,
 }
 
 impl RecognitionModel {
+    pub fn is_transcribe_cpp(self) -> bool {
+        matches!(self, Self::ParakeetUltraQ8_0)
+    }
+
     pub fn decoder_layers(self) -> i32 {
         match self {
             Self::LargeV3 => 32,
             Self::LargeV3Turbo | Self::LargeV3TurboQ8_0 | Self::LargeV3TurboQ5_0 => 4,
+            Self::ParakeetUltraQ8_0 => 0,
         }
     }
 
@@ -59,6 +66,7 @@ impl RecognitionModel {
             Self::LargeV3 | Self::LargeV3Turbo => 1,
             Self::LargeV3TurboQ8_0 => 7,
             Self::LargeV3TurboQ5_0 => 8,
+            Self::ParakeetUltraQ8_0 => 0,
         }
     }
 
@@ -68,8 +76,16 @@ impl RecognitionModel {
             Self::LargeV3Turbo => "Whisper large-v3-turbo",
             Self::LargeV3TurboQ8_0 => "Whisper large-v3-turbo Q8_0",
             Self::LargeV3TurboQ5_0 => "Whisper large-v3-turbo Q5_0",
+            Self::ParakeetUltraQ8_0 => "Parakeet Ultra Q8_0",
         }
     }
+}
+
+/// Returns `true` when the file starts with the 4-byte `"GGUF"` magic header.
+pub fn is_gguf_model(path: &Path) -> std::io::Result<bool> {
+    let mut magic = [0u8; 4];
+    std::fs::File::open(path)?.read_exact(&mut magic)?;
+    Ok(&magic == b"GGUF")
 }
 
 /// Weight type from a whisper.cpp ggml header, without the quantization

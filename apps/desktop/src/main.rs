@@ -223,6 +223,11 @@ static DOWNLOAD_CANCELLED: AtomicBool = AtomicBool::new(false);
 // Hugging Face repository; releases ship without any model file.
 const MODEL_CATALOG: &[ModelDownload] = &[
     ModelDownload {
+        profile: "parakeet_ultra_q8_0",
+        file_name: "parakeet-ultra-Q8_0.gguf",
+        size_bytes: 740_363_168,
+    },
+    ModelDownload {
         profile: "large_v3_turbo_q8_0",
         file_name: "ggml-large-v3-turbo-q8_0.bin",
         size_bytes: 874_188_075,
@@ -846,6 +851,13 @@ async fn check_setup_paths(
 }
 /// Explain why the configured file cannot serve the selected profile, if it cannot.
 fn model_header_issue(path: &std::path::Path, profile: RecognitionModel) -> Option<String> {
+    if profile.is_transcribe_cpp() {
+        return match protocol::is_gguf_model(path) {
+            Ok(true) => None,
+            Ok(false) => Some("The model file is not a GGUF model.".into()),
+            Err(error) => Some(format!("Could not read the model file header: {error}")),
+        };
+    }
     match protocol::ggml_model_ftype(path) {
         Ok(Some(ftype)) if ftype == profile.expected_ftype() => None,
         Ok(Some(ftype)) => {

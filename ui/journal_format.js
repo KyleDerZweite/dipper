@@ -5,15 +5,26 @@
 
   const MODEL_PROFILES = [
     {
+      id: "parakeet_ultra_q8_0",
+      label: "Parakeet Ultra Q8_0",
+      shortLabel: "Parakeet Ultra",
+      badge: "Fast · Code-Switching",
+      metrics: "~740 MB · ~1.4 s med · ~175 MB RAM",
+      description:
+        "Fastest multilingual ASR on Vulkan with strong German/English code-switching and no Whisper silence hallucinations.",
+      defaultFilename: "parakeet-ultra-Q8_0.gguf",
+      recommended: true,
+    },
+    {
       id: "large_v3_turbo_q8_0",
       label: "Whisper large-v3-turbo Q8_0",
       shortLabel: "Turbo Q8_0",
-      badge: "Recommended · Efficient",
+      badge: "Whisper · Efficient",
       metrics: "~874 MB · ~2.2 s med · ~156 MB RAM",
       description:
         "Near-identical accuracy to F16 on German, English & code-switching with almost half the disk footprint and faster cold load.",
       defaultFilename: "ggml-large-v3-turbo-q8_0.bin",
-      recommended: true,
+      recommended: false,
     },
     {
       id: "large_v3_turbo_q5_0",
