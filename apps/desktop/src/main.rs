@@ -1,4 +1,5 @@
 mod cleanup_models;
+mod models;
 mod overlay;
 mod paths;
 mod quick_panel;
@@ -81,6 +82,16 @@ fn get_snapshot(state: State<'_, AppState>) -> DictationSnapshot {
 fn dictionary_suggestions() -> Vec<String> {
     dictionary::suggestions()
 }
+#[tauri::command]
+fn get_models(state: State<'_, AppState>) -> Vec<models::ModelEntryView> {
+    let models_json = state
+        .models_dir
+        .parent()
+        .map(|p| p.join("app/models.json"))
+        .unwrap_or_else(|| state.models_dir.join("models.json"));
+    models::load_models(&models_json, &state.models_dir)
+}
+
 #[tauri::command]
 fn get_dictionary(state: State<'_, AppState>) -> Result<Vec<String>, String> {
     state.dictation.dictionary().map_err(|e| e.to_string())
@@ -1213,7 +1224,7 @@ fn main() -> Result<()> {
     let settings = Settings::load(&paths.settings, &paths.data)?;
     let journal = Arc::new(Journal::open(&paths.data, &paths.state)?);
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![dictionary_suggestions, get_dictionary, save_dictionary, get_snapshot, get_settings, save_settings, get_cleanup_model_status, check_cleanup_model_update, download_cleanup_model, cancel_cleanup_model_download, ensure_cleanup_runtime, list_ollama_models, check_cleanup_health, test_cleanup, get_model_download, download_model, cancel_model_download, get_autostart, set_autostart, get_update_status, check_for_updates, restart_to_update, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, delete_recording, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
+        .invoke_handler(tauri::generate_handler![dictionary_suggestions, get_dictionary, save_dictionary, get_models, get_snapshot, get_settings, save_settings, get_cleanup_model_status, check_cleanup_model_update, download_cleanup_model, cancel_cleanup_model_download, ensure_cleanup_runtime, list_ollama_models, check_cleanup_health, test_cleanup, get_model_download, download_model, cancel_model_download, get_autostart, set_autostart, get_update_status, check_for_updates, restart_to_update, list_inputs, configure_hold, effective_binding, open_shortcut_settings, cancel_dictation, recent_recordings, delete_recording, retry_recovery, retry_recognition, get_recording_audio, check_setup_paths, copy_transcript, open_main, hide_quick, quit_app])
         .setup(move |app| {
             let brand = app.default_window_icon().ok_or_else(|| anyhow::anyhow!("Embedded Feder logo missing"))?.clone();
             let tray_logo = small_logo(&brand);
@@ -1234,7 +1245,21 @@ fn main() -> Result<()> {
                 .parent()
                 .ok_or_else(|| anyhow::anyhow!("application data directory"))?
                 .join("models");
-            let dictation = Dictation::new(journal, insertion, paths.worker, paths.settings, settings);
+            let dictation = Dictation::new(journal, insertion, paths.worker, paths.settings.clone(), settings);
+            {
+                let watch_handle = app.handle().clone();
+                let watch_dictation = dictation.clone();
+                let watch_settings = paths.settings.clone();
+                let watch_data = paths.data.clone();
+                models::spawn_config_watcher(paths.data.clone(), move |kind| {
+                    if kind == "settings"
+                        && let Ok(reloaded) = Settings::load(&watch_settings, &watch_data)
+                    {
+                        let _ = watch_dictation.save_settings(reloaded);
+                    }
+                    let _ = watch_handle.emit("config-reloaded", kind);
+                });
+            }
             if let Some(error) = &desktop_error { dictation.session_lost(error); }
             if recovery.unpersisted { dictation.session_lost("Journal recovery could not persist. Existing data was preserved; check available storage."); }
             let initial_update = match updater::read_pending_update(&updater::pending_update_dir()) {

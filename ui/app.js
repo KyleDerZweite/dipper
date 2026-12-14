@@ -1721,6 +1721,13 @@
     feedback(String(error), true);
   });
   dictionary.load();
+  window.__TAURI__?.event?.listen("config-reloaded", (event) => {
+    const kind = event?.payload;
+    if (kind === "dictionary") dictionary.load();
+    if (kind === "settings" || kind === "models") {
+      initialize().catch(() => {});
+    }
+  });
 
   window.addEventListener("feder-window-error", (event) => feedback(event.detail, true));
   window.addEventListener("pagehide", () => {
