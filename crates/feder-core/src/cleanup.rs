@@ -8,8 +8,14 @@ use std::{
     net::TcpListener,
     path::{Path, PathBuf},
     process::Stdio,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
     time::{Duration, Instant},
 };
+
+const LLAMA_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
 use tokio::{process::Child, sync::Mutex};
 use tokio_util::sync::CancellationToken;
 
@@ -506,7 +512,8 @@ impl Drop for RunningLlamaServer {
 /// for both `ManagedFederfine` and `CustomGguf` providers.
 pub struct CleanupRuntime {
     data_dir: PathBuf,
-    llama_server: Mutex<Option<RunningLlamaServer>>,
+    llama_server: Arc<Mutex<Option<RunningLlamaServer>>>,
+    idle_gen: Arc<AtomicU64>,
 }
 
 struct LlamaServerTarget<'a> {
@@ -521,8 +528,24 @@ impl CleanupRuntime {
     pub fn new(data_dir: PathBuf) -> Self {
         Self {
             data_dir,
-            llama_server: Mutex::new(None),
+            llama_server: Arc::new(Mutex::new(None)),
+            idle_gen: Arc::new(AtomicU64::new(0)),
         }
+    }
+
+    fn schedule_idle_unload(&self) {
+        let generation = self.idle_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        let slot = Arc::clone(&self.llama_server);
+        let idle_gen = Arc::clone(&self.idle_gen);
+        tokio::spawn(async move {
+            tokio::time::sleep(LLAMA_IDLE_TIMEOUT).await;
+            if idle_gen.load(Ordering::SeqCst) == generation {
+                let mut guard = slot.lock().await;
+                if let Some(mut server) = guard.take() {
+                    let _ = server.child.kill().await;
+                }
+            }
+        });
     }
 
     pub async fn shutdown(&self) {
@@ -731,6 +754,7 @@ impl CleanupRuntime {
             _ = cancel.cancelled() => anyhow::bail!("cleanup canceled"),
             res = fut => res?,
         };
+        self.schedule_idle_unload();
 
         Ok(CleanupResult {
             text,
