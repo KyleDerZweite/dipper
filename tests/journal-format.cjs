@@ -2,17 +2,14 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const F = require("../ui/journal_format.js");
 
-test("MODEL_PROFILES defines the 5 profiles with Parakeet Ultra first", () => {
+test("MODEL_PROFILES defines the 2 active profiles with Parakeet Ultra first", () => {
   assert.deepEqual(
     F.MODEL_PROFILES.map((p) => p.id),
-    ["parakeet_ultra_q8_0", "large_v3_turbo_q8_0", "large_v3_turbo_q5_0", "large_v3_turbo", "large_v3"]
+    ["parakeet_ultra_q8_0", "large_v3_turbo_q8_0"]
   );
   assert.equal(F.MODEL_PROFILES[0].badge, "Fast · Code-Switching");
   assert.equal(F.MODEL_PROFILES[0].metrics, "~740 MB · ~1.4 s med · ~175 MB RAM");
   assert.equal(F.MODEL_PROFILES[1].badge, "Whisper · Efficient");
-  assert.equal(F.MODEL_PROFILES[2].badge, "Compact");
-  assert.equal(F.MODEL_PROFILES[3].badge, "Full Precision F16");
-  assert.equal(F.MODEL_PROFILES[4].badge, "Legacy Baseline");
 });
 
 test("duration, frame, byte, latency, and elapsed timer formatting", () => {
@@ -306,12 +303,12 @@ test("AudioUrlRegistry tracks and revokes Blob URLs without leaks", () => {
 test("modelPathForProfile swaps standard filenames and keeps custom ones", () => {
   const dir = "/home/user/models/";
   assert.equal(
-    F.modelPathForProfile(`${dir}ggml-large-v3-turbo.bin`, "large_v3_turbo_q8_0"),
+    F.modelPathForProfile(`${dir}parakeet-ultra-Q8_0.gguf`, "large_v3_turbo_q8_0"),
     `${dir}ggml-large-v3-turbo-q8_0.bin`
   );
   assert.equal(
-    F.modelPathForProfile(`${dir}ggml-large-v3-turbo-q8_0.bin`, "large_v3"),
-    `${dir}ggml-large-v3.bin`
+    F.modelPathForProfile(`${dir}ggml-large-v3-turbo-q8_0.bin`, "parakeet_ultra_q8_0"),
+    `${dir}parakeet-ultra-Q8_0.gguf`
   );
   assert.equal(
     F.modelPathForProfile(`${dir}my-model.bin`, "large_v3_turbo_q8_0"),

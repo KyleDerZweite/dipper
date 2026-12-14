@@ -232,21 +232,6 @@ const MODEL_CATALOG: &[ModelDownload] = &[
         file_name: "ggml-large-v3-turbo-q8_0.bin",
         size_bytes: 874_188_075,
     },
-    ModelDownload {
-        profile: "large_v3_turbo_q5_0",
-        file_name: "ggml-large-v3-turbo-q5_0.bin",
-        size_bytes: 574_041_195,
-    },
-    ModelDownload {
-        profile: "large_v3_turbo",
-        file_name: "ggml-large-v3-turbo.bin",
-        size_bytes: 1_624_555_275,
-    },
-    ModelDownload {
-        profile: "large_v3",
-        file_name: "ggml-large-v3.bin",
-        size_bytes: 3_095_033_483,
-    },
 ];
 
 fn model_download_url(file_name: &str) -> String {

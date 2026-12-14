@@ -26,37 +26,6 @@
       defaultFilename: "ggml-large-v3-turbo-q8_0.bin",
       recommended: false,
     },
-    {
-      id: "large_v3_turbo_q5_0",
-      label: "Whisper large-v3-turbo Q5_0",
-      shortLabel: "Turbo Q5_0",
-      badge: "Compact",
-      metrics: "~574 MB · ~2.0 s med · ~135 MB RAM",
-      description:
-        "Smallest Whisper Turbo footprint when disk or VRAM headroom is tight.",
-      defaultFilename: "ggml-large-v3-turbo-q5_0.bin",
-      recommended: false,
-    },
-    {
-      id: "large_v3_turbo",
-      label: "Whisper large-v3-turbo",
-      shortLabel: "Turbo F16",
-      badge: "Full Precision F16",
-      metrics: "~1.62 GB · ~2.7 s med · ~221 MB RAM",
-      description: "Unquantized reference Turbo weights.",
-      defaultFilename: "ggml-large-v3-turbo.bin",
-      recommended: false,
-    },
-    {
-      id: "large_v3",
-      label: "Whisper large-v3",
-      shortLabel: "Large v3",
-      badge: "Legacy Baseline",
-      metrics: "~3.10 GB · 32 decoder layers",
-      description: "Original unpruned large-v3 architecture.",
-      defaultFilename: "ggml-large-v3.bin",
-      recommended: false,
-    },
   ];
 
   const FAILURE_CATEGORIES = {
