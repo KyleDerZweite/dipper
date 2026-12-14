@@ -1720,6 +1720,7 @@
     $("detail").textContent = String(error);
     feedback(String(error), true);
   });
+  dictionary.load();
 
   window.addEventListener("feder-window-error", (event) => feedback(event.detail, true));
   window.addEventListener("pagehide", () => {
