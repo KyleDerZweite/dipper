@@ -172,7 +172,13 @@ impl RecognitionSupervisor {
             encoded.len() <= REQUEST_LIMIT,
             "worker launch exceeds request limit"
         );
-        let mut child = Command::new(&self.config.executable)
+        let mut command = Command::new(&self.config.executable);
+        if cfg!(target_os = "windows")
+            && std::env::current_exe().ok().as_deref() == Some(self.config.executable.as_path())
+        {
+            command.arg("--worker");
+        }
+        let mut child = command
             .arg(encoded)
             .env_remove("LD_LIBRARY_PATH")
             .env_remove("APPDIR")

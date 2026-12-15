@@ -25,19 +25,18 @@ fn main() {
         let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
         if target_os == "windows" {
             let candidates = [
-                directory.join("build/bin/Release"),
-                directory.join("build/bin"),
                 directory.join("build/src/Release"),
                 directory.join("build/ggml/src/Release"),
                 directory.join("build/ggml/src/ggml-vulkan/Release"),
+                directory.join("build/bin/Release"),
+                directory.join("build/bin"),
             ];
-            let has_whisper = candidates
-                .iter()
-                .any(|d| d.join("whisper.lib").exists() || d.join("whisper.dll").exists());
+            let has_whisper = candidates.iter().any(|d| d.join("whisper.lib").exists());
             assert!(
                 has_whisper,
                 "configured whisper.cpp needs built Windows libraries under build/"
             );
+            let is_static = !candidates.iter().any(|d| d.join("whisper.dll").exists());
             build
                 .define("FEDER_HAS_WHISPER", None)
                 .include(directory.join("include"))
@@ -46,8 +45,21 @@ fn main() {
             for dir in candidates.iter().filter(|d| d.exists()) {
                 println!("cargo:rustc-link-search=native={}", dir.display());
             }
-            for name in ["whisper", "ggml", "ggml-base", "ggml-vulkan"] {
-                println!("cargo:rustc-link-lib=dylib={name}");
+            if is_static {
+                for name in ["whisper", "ggml", "ggml-base", "ggml-cpu", "ggml-vulkan"] {
+                    println!("cargo:rustc-link-lib=static={name}");
+                }
+                if let Some(vulkan_sdk) = env::var_os("VULKAN_SDK") {
+                    let lib_dir = PathBuf::from(vulkan_sdk).join("Lib");
+                    if lib_dir.exists() {
+                        println!("cargo:rustc-link-search=native={}", lib_dir.display());
+                    }
+                }
+                println!("cargo:rustc-link-lib=dylib=vulkan-1");
+            } else {
+                for name in ["whisper", "ggml", "ggml-base", "ggml-vulkan"] {
+                    println!("cargo:rustc-link-lib=dylib={name}");
+                }
             }
         } else {
             let library = directory.join("build/bin");

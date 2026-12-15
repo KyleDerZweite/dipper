@@ -132,7 +132,11 @@ impl RecognitionSettings {
             language: "auto".into(),
             beam_size,
             cpu_threads: 8,
-            required_gpu: "AMD Radeon RX 7700S".into(),
+            required_gpu: if cfg!(target_os = "windows") {
+                String::new()
+            } else {
+                "AMD Radeon RX 7700S".into()
+            },
             runtime_revision: WHISPER_REVISION.into(),
         }
     }
@@ -150,6 +154,7 @@ impl RecognitionSettings {
             (1..=5).contains(&self.beam_size) && self.cpu_threads == 8,
             "recognition settings must use beam size 1..=5 and eight threads"
         );
+        #[cfg(not(target_os = "windows"))]
         anyhow::ensure!(
             self.required_gpu.contains("RX 7700S"),
             "first-slice GPU must be RX 7700S"

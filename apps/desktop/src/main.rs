@@ -1224,6 +1224,16 @@ fn request_quit(app: &tauri::AppHandle) {
     });
 }
 fn main() -> Result<()> {
+    #[cfg(target_os = "windows")]
+    {
+        let mut args = std::env::args().skip(1);
+        if args.next().as_deref() == Some("--worker") {
+            let encoded = args
+                .next()
+                .ok_or_else(|| anyhow::anyhow!("missing worker launch frame"))?;
+            feder_worker::runner::run_worker_frame(&encoded);
+        }
+    }
     if std::env::args().any(|arg| arg == "--version") {
         println!(
             "Feder {} ({})",

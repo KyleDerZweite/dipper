@@ -88,10 +88,10 @@ impl AppPaths {
             data.is_absolute() && state.is_absolute(),
             "application storage paths must be absolute"
         );
-        let worker_name = if cfg!(windows) {
-            "feder-worker.exe"
+        let worker = if cfg!(windows) {
+            executable.clone()
         } else {
-            "feder-worker"
+            bin.join("feder-worker")
         };
         let clipboard_name = if cfg!(windows) {
             "feder-clipboard.exe"
@@ -102,7 +102,7 @@ impl AppPaths {
             settings: data.join("settings.json"),
             data,
             state,
-            worker: bin.join(worker_name),
+            worker,
             clipboard_helper: bin.join(clipboard_name),
         })
     }
