@@ -368,44 +368,43 @@ pub(crate) mod shortcuts {
             let is_down = wparam as u32 == WM_KEYDOWN || wparam as u32 == WM_SYSKEYDOWN;
             let is_up = wparam as u32 == WM_KEYUP || wparam as u32 == WM_SYSKEYUP;
 
-            if let Ok(guard) = hook_slot().try_lock()
+            if (is_down || is_up)
+                && let Ok(guard) = hook_slot().try_lock()
                 && let Some(ctx) = guard.as_ref()
             {
-                if is_down || is_up {
-                    match vk as u16 {
-                        VK_CONTROL | VK_LCONTROL | VK_RCONTROL => {
-                            ctx.ctrl_down.store(is_down, Ordering::Relaxed);
-                        }
-                        VK_MENU | VK_LMENU | VK_RMENU => {
-                            ctx.alt_down.store(is_down, Ordering::Relaxed);
-                        }
-                        VK_SHIFT | VK_LSHIFT | VK_RSHIFT => {
-                            ctx.shift_down.store(is_down, Ordering::Relaxed);
-                        }
-                        VK_LWIN | VK_RWIN => {
-                            ctx.win_down.store(is_down, Ordering::Relaxed);
-                        }
-                        _ => {}
+                match vk as u16 {
+                    VK_CONTROL | VK_LCONTROL | VK_RCONTROL => {
+                        ctx.ctrl_down.store(is_down, Ordering::Relaxed);
                     }
+                    VK_MENU | VK_LMENU | VK_RMENU => {
+                        ctx.alt_down.store(is_down, Ordering::Relaxed);
+                    }
+                    VK_SHIFT | VK_LSHIFT | VK_RSHIFT => {
+                        ctx.shift_down.store(is_down, Ordering::Relaxed);
+                    }
+                    VK_LWIN | VK_RWIN => {
+                        ctx.win_down.store(is_down, Ordering::Relaxed);
+                    }
+                    _ => {}
+                }
 
-                    let mods_match = (!ctx.spec.ctrl || ctx.ctrl_down.load(Ordering::Relaxed))
-                        && (!ctx.spec.alt || ctx.alt_down.load(Ordering::Relaxed))
-                        && (!ctx.spec.shift || ctx.shift_down.load(Ordering::Relaxed))
-                        && (!ctx.spec.win || ctx.win_down.load(Ordering::Relaxed));
+                let mods_match = (!ctx.spec.ctrl || ctx.ctrl_down.load(Ordering::Relaxed))
+                    && (!ctx.spec.alt || ctx.alt_down.load(Ordering::Relaxed))
+                    && (!ctx.spec.shift || ctx.shift_down.load(Ordering::Relaxed))
+                    && (!ctx.spec.win || ctx.win_down.load(Ordering::Relaxed));
 
-                    if is_down && vk == ctx.spec.vk && mods_match {
-                        if !ctx.active.swap(true, Ordering::AcqRel) {
-                            let _ = ctx.events.send(DesktopEvent::HoldPressed);
-                        }
-                    } else if is_up && ctx.active.load(Ordering::Acquire) {
-                        let released_trigger = vk == ctx.spec.vk
-                            || (ctx.spec.ctrl && !ctx.ctrl_down.load(Ordering::Relaxed))
-                            || (ctx.spec.alt && !ctx.alt_down.load(Ordering::Relaxed))
-                            || (ctx.spec.shift && !ctx.shift_down.load(Ordering::Relaxed))
-                            || (ctx.spec.win && !ctx.win_down.load(Ordering::Relaxed));
-                        if released_trigger && ctx.active.swap(false, Ordering::AcqRel) {
-                            let _ = ctx.events.send(DesktopEvent::HoldReleased);
-                        }
+                if is_down && vk == ctx.spec.vk && mods_match {
+                    if !ctx.active.swap(true, Ordering::AcqRel) {
+                        let _ = ctx.events.send(DesktopEvent::HoldPressed);
+                    }
+                } else if is_up && ctx.active.load(Ordering::Acquire) {
+                    let released_trigger = vk == ctx.spec.vk
+                        || (ctx.spec.ctrl && !ctx.ctrl_down.load(Ordering::Relaxed))
+                        || (ctx.spec.alt && !ctx.alt_down.load(Ordering::Relaxed))
+                        || (ctx.spec.shift && !ctx.shift_down.load(Ordering::Relaxed))
+                        || (ctx.spec.win && !ctx.win_down.load(Ordering::Relaxed));
+                    if released_trigger && ctx.active.swap(false, Ordering::AcqRel) {
+                        let _ = ctx.events.send(DesktopEvent::HoldReleased);
                     }
                 }
             }

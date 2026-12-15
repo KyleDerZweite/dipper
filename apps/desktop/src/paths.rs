@@ -1,10 +1,11 @@
 use anyhow::{Context, Result, ensure};
 #[cfg(unix)]
+use std::io::Write;
+#[cfg(unix)]
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::{
     env,
     fs::{self, OpenOptions},
-    io::Write,
     path::PathBuf,
 };
 
