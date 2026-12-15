@@ -593,7 +593,8 @@ impl CleanupRuntime {
                 if !model_path.is_file() {
                     return;
                 }
-                let Ok(bin) = self.resolve_llama_server_bin(settings.managed.runtime_bin.as_deref())
+                let Ok(bin) =
+                    self.resolve_llama_server_bin(settings.managed.runtime_bin.as_deref())
                 else {
                     return;
                 };
@@ -606,7 +607,8 @@ impl CleanupRuntime {
                 if !model_path.is_file() {
                     return;
                 }
-                let Ok(bin) = self.resolve_llama_server_bin(settings.managed.runtime_bin.as_deref())
+                let Ok(bin) =
+                    self.resolve_llama_server_bin(settings.managed.runtime_bin.as_deref())
                 else {
                     return;
                 };

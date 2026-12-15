@@ -85,7 +85,9 @@ pub fn load_models(models_json_path: &Path, models_dir: &Path) -> Vec<ModelEntry
                 .map(PathBuf::from)
                 .unwrap_or_else(|| models_dir.join(&entry.default_filename));
             let downloaded = resolved.is_file()
-                && fs::metadata(&resolved).map(|m| m.len() > 0).unwrap_or(false);
+                && fs::metadata(&resolved)
+                    .map(|m| m.len() > 0)
+                    .unwrap_or(false);
             ModelEntryView {
                 entry,
                 resolved_path: resolved.display().to_string(),

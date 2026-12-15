@@ -43,13 +43,8 @@ unsafe extern "C" {
 }
 
 pub enum NativeRecognition {
-    Whisper {
-        context: *mut c_void,
-    },
-    TranscribeCpp {
-        binary: PathBuf,
-        lib_dir: PathBuf,
-    },
+    Whisper { context: *mut c_void },
+    TranscribeCpp { binary: PathBuf, lib_dir: PathBuf },
 }
 
 fn default_transcribe_paths() -> Result<(PathBuf, PathBuf)> {
@@ -60,9 +55,7 @@ fn default_transcribe_paths() -> Result<(PathBuf, PathBuf)> {
         .unwrap_or_else(|| base.join("replay-v042"));
     let lib_dir = std::env::var_os("FEDER_TRANSCRIBE_LIB_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            base.join("release-v0.4.2/transcribe-native-linux-x86_64-cpu-vulkan")
-        });
+        .unwrap_or_else(|| base.join("release-v0.4.2/transcribe-native-linux-x86_64-cpu-vulkan"));
     ensure!(
         binary.is_file(),
         "transcribe.cpp helper binary not found at {}",
