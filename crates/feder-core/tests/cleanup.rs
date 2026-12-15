@@ -83,4 +83,35 @@ async fn cleanup_runtime_reports_missing_managed_model_without_panicking() {
         .cleanup(&settings, "test", vec![], CancellationToken::new())
         .await;
     assert!(res.is_err());
+
+    // Prewarm must be a safe no-op when disabled or when the managed model is absent.
+    runtime.prewarm(&CleanupSettings::default()).await;
+    runtime.prewarm(&settings).await;
+}
+
+#[test]
+fn recognition_settings_use_greedy_for_turbo_and_validate_beam_range() {
+    use feder_core::protocol::{RecognitionModel, RecognitionSettings};
+
+    let model_path = PathBuf::from("/tmp/model.bin");
+    let baseline = RecognitionSettings::for_model(RecognitionModel::LargeV3, model_path.clone());
+    assert_eq!(baseline.beam_size, 5);
+    assert!(baseline.validate().is_ok());
+
+    let turbo = RecognitionSettings::for_model(RecognitionModel::LargeV3Turbo, model_path.clone());
+    assert_eq!(turbo.beam_size, 1);
+    assert!(turbo.validate().is_ok());
+
+    let turbo_q8 =
+        RecognitionSettings::for_model(RecognitionModel::LargeV3TurboQ8_0, model_path.clone());
+    assert_eq!(turbo_q8.beam_size, 1);
+    assert!(turbo_q8.validate().is_ok());
+
+    let mut invalid_zero = turbo.clone();
+    invalid_zero.beam_size = 0;
+    assert!(invalid_zero.validate().is_err());
+
+    let mut invalid_high = turbo;
+    invalid_high.beam_size = 6;
+    assert!(invalid_high.validate().is_err());
 }

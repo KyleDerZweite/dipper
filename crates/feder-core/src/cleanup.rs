@@ -15,7 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const LLAMA_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
+const LLAMA_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 use tokio::{process::Child, sync::Mutex};
 use tokio_util::sync::CancellationToken;
 
@@ -539,11 +539,11 @@ impl CleanupRuntime {
         let idle_gen = Arc::clone(&self.idle_gen);
         tokio::spawn(async move {
             tokio::time::sleep(LLAMA_IDLE_TIMEOUT).await;
-            if idle_gen.load(Ordering::SeqCst) == generation {
-                let mut guard = slot.lock().await;
-                if let Some(mut server) = guard.take() {
-                    let _ = server.child.kill().await;
-                }
+            let mut guard = slot.lock().await;
+            if idle_gen.load(Ordering::SeqCst) == generation
+                && let Some(mut server) = guard.take()
+            {
+                let _ = server.child.kill().await;
             }
         });
     }
@@ -583,7 +583,49 @@ impl CleanupRuntime {
         )
     }
 
+    pub async fn prewarm(&self, settings: &CleanupSettings) {
+        if !settings.enabled {
+            return;
+        }
+        let target = match settings.provider {
+            CleanupProviderKind::ManagedFederfine => {
+                let model_path = managed_model_path(&self.data_dir, &settings.managed.variant);
+                if !model_path.is_file() {
+                    return;
+                }
+                let Ok(bin) =
+                    self.resolve_llama_server_bin(settings.managed.runtime_bin.as_deref())
+                else {
+                    return;
+                };
+                Some((bin, model_path))
+            }
+            CleanupProviderKind::CustomGguf => {
+                let Some(model_path) = settings.custom_gguf.model_path.as_deref() else {
+                    return;
+                };
+                if !model_path.is_file() {
+                    return;
+                }
+                let Ok(bin) =
+                    self.resolve_llama_server_bin(settings.managed.runtime_bin.as_deref())
+                else {
+                    return;
+                };
+                Some((bin, model_path.to_path_buf()))
+            }
+            CleanupProviderKind::Ollama | CleanupProviderKind::OpenAiCompat => None,
+        };
+        if let Some((bin, model_path)) = target
+            && self.ensure_llama_server(&bin, &model_path).await.is_ok()
+        {
+            self.schedule_idle_unload();
+        }
+    }
+
     async fn ensure_llama_server(&self, runtime_bin: &Path, model_path: &Path) -> Result<u16> {
+        // Cancel any pending idle unload while a caller is activating or using the server.
+        self.idle_gen.fetch_add(1, Ordering::SeqCst);
         let mut slot = self.llama_server.lock().await;
         if let Some(existing) = slot.as_mut() {
             let alive = existing.child.try_wait().ok().flatten().is_none();
@@ -639,7 +681,7 @@ impl CleanupRuntime {
                 ready = true;
                 break;
             }
-            tokio::time::sleep(Duration::from_millis(120)).await;
+            tokio::time::sleep(Duration::from_millis(25)).await;
         }
         if !ready {
             let _ = child.kill().await;
@@ -666,6 +708,13 @@ impl CleanupRuntime {
         let port = self
             .ensure_llama_server(target.runtime_bin, target.model_path)
             .await?;
+        struct IdleUnloadGuard<'a>(&'a CleanupRuntime);
+        impl Drop for IdleUnloadGuard<'_> {
+            fn drop(&mut self) {
+                self.0.schedule_idle_unload();
+            }
+        }
+        let _idle_guard = IdleUnloadGuard(self);
         let client = build_http_client(timeout)?;
         let n_predict = max_predict_tokens(&req.raw_text);
 
@@ -754,7 +803,6 @@ impl CleanupRuntime {
             _ = cancel.cancelled() => anyhow::bail!("cleanup canceled"),
             res = fut => res?,
         };
-        self.schedule_idle_unload();
 
         Ok(CleanupResult {
             text,
