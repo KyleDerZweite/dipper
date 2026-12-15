@@ -40,6 +40,34 @@ unsafe extern "C" {
         error_size: usize,
     ) -> i32;
     fn feder_whisper_free(context: *mut c_void);
+    fn feder_whisper_list_devices(out: *mut NativeGpu, max_count: usize) -> usize;
+}
+
+pub fn list_compute_devices() -> Vec<GpuIdentity> {
+    let mut raw = Vec::with_capacity(16);
+    for _ in 0..16 {
+        raw.push(NativeGpu {
+            backend: [0; 64],
+            name: [0; 128],
+            description: [0; 512],
+            pci_id: [0; 128],
+            gpu_index: 0,
+        });
+    }
+    let count = unsafe { feder_whisper_list_devices(raw.as_mut_ptr(), raw.len()) };
+    raw.into_iter()
+        .take(count)
+        .map(|gpu| {
+            let pci = native_text(&gpu.pci_id).unwrap_or_default();
+            GpuIdentity {
+                backend: native_text(&gpu.backend).unwrap_or_default(),
+                name: native_text(&gpu.name).unwrap_or_default(),
+                description: native_text(&gpu.description).unwrap_or_default(),
+                pci_id: (!pci.is_empty()).then_some(pci),
+                gpu_index: gpu.gpu_index,
+            }
+        })
+        .collect()
 }
 
 pub enum NativeRecognition {

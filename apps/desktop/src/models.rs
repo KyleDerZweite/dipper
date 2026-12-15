@@ -37,35 +37,35 @@ pub struct ModelEntryView {
 }
 
 pub fn default_models() -> Vec<ModelEntry> {
-    let mut list = Vec::new();
-    #[cfg(not(target_os = "windows"))]
-    list.push(ModelEntry {
-        id: "parakeet_ultra_q8_0".into(),
-        label: "Parakeet Ultra Q8_0".into(),
-        short_label: "Parakeet Ultra".into(),
-        badge: "Fast · Code-Switching".into(),
-        metrics: "~740 MB · ~1.4 s med · ~175 MB RAM".into(),
-        description: "Fastest multilingual ASR on Vulkan with strong German/English code-switching and no Whisper silence hallucinations.".into(),
-        engine: "transcribe_cpp".into(),
-        default_filename: "parakeet-ultra-Q8_0.gguf".into(),
-        path: None,
-        size_bytes: 740_363_168,
-        recommended: true,
-    });
-    list.push(ModelEntry {
-        id: "large_v3_turbo_q8_0".into(),
-        label: "Whisper large-v3-turbo Q8_0".into(),
-        short_label: "Turbo Q8_0".into(),
-        badge: "Whisper · Efficient".into(),
-        metrics: "~874 MB · ~2.2 s med · ~156 MB RAM".into(),
-        description: "Near-identical accuracy to F16 on German, English & code-switching with almost half the disk footprint and faster cold load.".into(),
-        engine: "whisper_cpp".into(),
-        default_filename: "ggml-large-v3-turbo-q8_0.bin".into(),
-        path: None,
-        size_bytes: 874_188_075,
-        recommended: cfg!(target_os = "windows"),
-    });
-    list
+    vec![
+        #[cfg(not(target_os = "windows"))]
+        ModelEntry {
+            id: "parakeet_ultra_q8_0".into(),
+            label: "Parakeet Ultra Q8_0".into(),
+            short_label: "Parakeet Ultra".into(),
+            badge: "Fast · Code-Switching".into(),
+            metrics: "~740 MB · ~1.4 s med · ~175 MB RAM".into(),
+            description: "Fastest multilingual ASR on Vulkan with strong German/English code-switching and no Whisper silence hallucinations.".into(),
+            engine: "transcribe_cpp".into(),
+            default_filename: "parakeet-ultra-Q8_0.gguf".into(),
+            path: None,
+            size_bytes: 740_363_168,
+            recommended: true,
+        },
+        ModelEntry {
+            id: "large_v3_turbo_q8_0".into(),
+            label: "Whisper large-v3-turbo Q8_0".into(),
+            short_label: "Turbo Q8_0".into(),
+            badge: "Whisper · Efficient".into(),
+            metrics: "~874 MB · ~2.2 s med · ~156 MB RAM".into(),
+            description: "Near-identical accuracy to F16 on German, English & code-switching with almost half the disk footprint and faster cold load.".into(),
+            engine: "whisper_cpp".into(),
+            default_filename: "ggml-large-v3-turbo-q8_0.bin".into(),
+            path: None,
+            size_bytes: 874_188_075,
+            recommended: cfg!(target_os = "windows"),
+        },
+    ]
 }
 
 pub fn load_models(models_json_path: &Path, models_dir: &Path) -> Vec<ModelEntryView> {

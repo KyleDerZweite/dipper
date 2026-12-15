@@ -514,6 +514,8 @@ struct SetupStatus {
     model_size_bytes: Option<u64>,
     model_issue: Option<String>,
     runtime_exists: bool,
+    compute_device: Option<String>,
+    compute_backend: Option<String>,
     desktop_ready: bool,
     desktop_error: Option<String>,
     effective_binding: Option<String>,
@@ -859,11 +861,23 @@ async fn check_setup_paths(
         && effective_binding.is_some()
         && !recovery_unpersisted
         && issue.is_none();
+    #[cfg(target_os = "windows")]
+    let (compute_device, compute_backend) = {
+        let devices = feder_worker::list_compute_devices();
+        match devices.into_iter().next() {
+            Some(dev) => (Some(dev.description), Some(dev.backend)),
+            None => (Some("CPU (Fallback)".into()), Some("CPU".into())),
+        }
+    };
+    #[cfg(not(target_os = "windows"))]
+    let (compute_device, compute_backend): (Option<String>, Option<String>) = (None, None);
     Ok(SetupStatus {
         model_exists,
         model_size_bytes,
         model_issue,
         runtime_exists,
+        compute_device,
+        compute_backend,
         desktop_ready,
         desktop_error,
         effective_binding,

@@ -454,11 +454,14 @@ async fn supervise(
                         if terminal.is_some() { failure.get_or_insert_with(|| "event after terminal result".into()); continue; }
                         match frame.event {
                             WorkerEvent::Ready { gpu: actual_gpu, runtime: actual_runtime, .. } if !ready && !started => {
-                                let gpu_ok = actual_gpu.backend == "Vulkan"
-                                    && (cfg!(target_os = "windows")
-                                        || actual_gpu.description.contains("RX 7700S"));
+                                let gpu_ok = if cfg!(target_os = "windows") {
+                                    actual_gpu.backend == "Vulkan" || actual_gpu.backend == "CPU"
+                                } else {
+                                    actual_gpu.backend == "Vulkan"
+                                        && actual_gpu.description.contains("RX 7700S")
+                                };
                                 if !gpu_ok {
-                                    failure.get_or_insert_with(|| "required Vulkan GPU identity not confirmed".into()); continue;
+                                    failure.get_or_insert_with(|| "required compute backend identity not confirmed".into()); continue;
                                 }
                                 if actual_runtime.source_revision != WHISPER_REVISION || !actual_runtime.model.sha256.as_ref().is_some_and(|hash|
                                     hash.len() == 64 && hash.bytes().all(|byte| byte.is_ascii_hexdigit())) {

@@ -549,13 +549,27 @@
         };
 
     const runtimeItem = setupStatus.runtime_exists
-      ? {
-          id: "runtime",
-          label: "Runtime",
-          status: "ok",
-          summary: "libwhisper.so",
-          detail: "Native Whisper runtime library found",
-        }
+      ? setupStatus.compute_device
+        ? {
+            id: "runtime",
+            label: "Runtime",
+            status: setupStatus.compute_backend === "CPU" ? "warning" : "ok",
+            summary:
+              setupStatus.compute_backend === "CPU"
+                ? "CPU (Fallback)"
+                : setupStatus.compute_backend || "Built-in",
+            detail:
+              setupStatus.compute_backend === "CPU"
+                ? "No Vulkan GPU detected; using CPU fallback"
+                : `${setupStatus.compute_device} (${setupStatus.compute_backend || "Vulkan"})`,
+          }
+        : {
+            id: "runtime",
+            label: "Runtime",
+            status: "ok",
+            summary: "libwhisper.so",
+            detail: "Native Whisper runtime library found",
+          }
       : {
           id: "runtime",
           label: "Runtime",

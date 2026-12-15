@@ -4,6 +4,7 @@ mod native;
 pub mod runner;
 use anyhow::{Context, Result, ensure};
 use feder_core::protocol::{AudioSource, ModelInputProvenance};
+pub use native::list_compute_devices;
 use rubato::{FftFixedInOut, Resampler};
 use std::{
     fs::File,
