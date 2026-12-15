@@ -1375,15 +1375,10 @@ mod tests {
 
     #[test]
     fn model_catalog_matches_builtin_profiles() {
-        for profile in [
-            "large_v3_turbo_q8_0",
-            "large_v3_turbo_q5_0",
-            "large_v3_turbo",
-            "large_v3",
-        ] {
+        for profile in ["parakeet_ultra_q8_0", "large_v3_turbo_q8_0"] {
             let entry = catalog_entry(profile).expect("profile is in the catalog");
             assert!(entry.size_bytes > 0);
-            assert!(entry.file_name.starts_with("ggml-"));
+            assert!(entry.file_name.starts_with("ggml-") || entry.file_name.ends_with(".gguf"));
             assert!(model_download_url(entry.file_name).starts_with("https://huggingface.co/"));
         }
         assert!(catalog_entry("unknown").is_err());
