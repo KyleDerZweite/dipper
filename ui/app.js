@@ -1027,13 +1027,15 @@
       cancelBtn.type = "button";
       cancelBtn.className = "quiet-button compact-button";
       cancelBtn.textContent = "Cancel";
-      cancelBtn.addEventListener("click", () => {
+      cancelBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
         resetMenu();
         menu.hidden = true;
         menuBtn.setAttribute("aria-expanded", "false");
         menuBtn.focus();
       });
-      confirmBtn.addEventListener("click", async () => {
+      confirmBtn.addEventListener("click", async (event) => {
+        event.stopPropagation();
         confirmBtn.disabled = true;
         cancelBtn.disabled = true;
         try {
@@ -1053,7 +1055,10 @@
       confirmBtn.focus();
     }
 
-    deleteBtn.addEventListener("click", showDeleteConfirm);
+    deleteBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      showDeleteConfirm();
+    });
     menuBtn.addEventListener("click", (event) => {
       event.stopPropagation();
       const opening = menu.hidden;
