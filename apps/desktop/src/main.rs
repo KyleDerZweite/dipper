@@ -266,7 +266,13 @@ const MODEL_CATALOG: &[ModelDownload] = &[
 ];
 
 fn model_download_url(file_name: &str) -> String {
-    format!("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{file_name}")
+    if file_name.starts_with("parakeet-ultra-") {
+        format!(
+            "https://huggingface.co/handy-computer/parakeet-ultra-gguf/resolve/main/{file_name}"
+        )
+    } else {
+        format!("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{file_name}")
+    }
 }
 
 fn catalog_entry(profile: &str) -> Result<&'static ModelDownload, String> {
