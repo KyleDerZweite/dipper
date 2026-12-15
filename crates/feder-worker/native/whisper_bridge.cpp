@@ -66,6 +66,8 @@ extern "C" void * feder_whisper_prepare(const char * model, const char * require
         ggml_backend_load_all();
         int gpu_index = 0;
         int selected = -1;
+        bool selected_is_discrete = false;
+        const bool match_any = (!required_gpu || required_gpu[0] == '\0');
         for (size_t index = 0; index < ggml_backend_dev_count(); ++index) {
             auto * device = ggml_backend_dev_get(index);
             ggml_backend_dev_props properties;
@@ -73,19 +75,31 @@ extern "C" void * feder_whisper_prepare(const char * model, const char * require
             if (properties.type != GGML_BACKEND_DEVICE_TYPE_GPU &&
                 properties.type != GGML_BACKEND_DEVICE_TYPE_IGPU) continue;
             const char * backend = ggml_backend_reg_name(ggml_backend_dev_backend_reg(device));
-            if (backend && std::strcmp(backend, "Vulkan") == 0 && properties.description &&
-                std::strstr(properties.description, required_gpu)) {
-                if (selected >= 0) throw std::runtime_error("required GPU identity is ambiguous");
-                selected = gpu_index;
-                copy_text(gpu->backend, sizeof(gpu->backend), backend);
-                copy_text(gpu->name, sizeof(gpu->name), properties.name);
-                copy_text(gpu->description, sizeof(gpu->description), properties.description);
-                copy_text(gpu->pci_id, sizeof(gpu->pci_id), properties.device_id);
-                gpu->gpu_index = static_cast<uint32_t>(gpu_index);
+            if (backend && std::strcmp(backend, "Vulkan") == 0 && properties.description) {
+                const bool is_discrete = (properties.type == GGML_BACKEND_DEVICE_TYPE_GPU);
+                if (match_any) {
+                    if (selected < 0 || (is_discrete && !selected_is_discrete)) {
+                        selected = gpu_index;
+                        selected_is_discrete = is_discrete;
+                        copy_text(gpu->backend, sizeof(gpu->backend), backend);
+                        copy_text(gpu->name, sizeof(gpu->name), properties.name);
+                        copy_text(gpu->description, sizeof(gpu->description), properties.description);
+                        copy_text(gpu->pci_id, sizeof(gpu->pci_id), properties.device_id);
+                        gpu->gpu_index = static_cast<uint32_t>(gpu_index);
+                    }
+                } else if (std::strstr(properties.description, required_gpu)) {
+                    if (selected >= 0) throw std::runtime_error("required GPU identity is ambiguous");
+                    selected = gpu_index;
+                    copy_text(gpu->backend, sizeof(gpu->backend), backend);
+                    copy_text(gpu->name, sizeof(gpu->name), properties.name);
+                    copy_text(gpu->description, sizeof(gpu->description), properties.description);
+                    copy_text(gpu->pci_id, sizeof(gpu->pci_id), properties.device_id);
+                    gpu->gpu_index = static_cast<uint32_t>(gpu_index);
+                }
             }
             ++gpu_index;
         }
-        if (selected < 0) throw std::runtime_error("required RX 7700S Vulkan device is unavailable");
+        if (selected < 0) throw std::runtime_error("required Vulkan GPU device is unavailable");
         auto parameters = whisper_context_default_params();
         parameters.use_gpu = true;
         parameters.gpu_device = selected;
