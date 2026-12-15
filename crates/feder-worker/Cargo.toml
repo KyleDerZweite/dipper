@@ -11,8 +11,10 @@ anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 rubato = "0.16"
-libc = "0.2"
 sha2 = "0.11"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [build-dependencies]
 cc = "1"

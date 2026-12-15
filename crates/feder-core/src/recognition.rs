@@ -172,7 +172,13 @@ impl RecognitionSupervisor {
             encoded.len() <= REQUEST_LIMIT,
             "worker launch exceeds request limit"
         );
-        let mut child = Command::new(&self.config.executable)
+        let mut command = Command::new(&self.config.executable);
+        if cfg!(target_os = "windows")
+            && std::env::current_exe().ok().as_deref() == Some(self.config.executable.as_path())
+        {
+            command.arg("--worker");
+        }
+        let mut child = command
             .arg(encoded)
             .env_remove("LD_LIBRARY_PATH")
             .env_remove("APPDIR")
@@ -286,12 +292,13 @@ async fn drain_diagnostics(
     mut stderr: tokio::process::ChildStderr,
     path: PathBuf,
 ) -> DiagnosticReport {
+    #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
-    let opened = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&path);
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    opts.mode(0o600);
+    let opened = opts.open(&path);
     let mut error = opened
         .as_ref()
         .err()

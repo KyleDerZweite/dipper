@@ -8,13 +8,14 @@ use fs2::FileExt;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+#[cfg(unix)]
+use std::os::unix::{
+    ffi::OsStrExt,
+    fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt},
+};
 use std::{
     collections::HashSet,
     fs::{self, DirBuilder, File, OpenOptions},
-    os::unix::{
-        ffi::OsStrExt,
-        fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt},
-    },
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -230,7 +231,12 @@ fn frame_count(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<u64> {
     })
 }
 fn private_dir(path: &Path) -> Result<()> {
-    DirBuilder::new().recursive(true).mode(0o700).create(path)?;
+    let mut builder = DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    builder.mode(0o700);
+    builder.create(path)?;
+    #[cfg(unix)]
     ensure!(
         fs::metadata(path)?.permissions().mode() & 0o077 == 0,
         "Journal directory must be user-only: {}",
@@ -238,6 +244,7 @@ fn private_dir(path: &Path) -> Result<()> {
     );
     Ok(())
 }
+#[cfg(unix)]
 fn free_bytes(path: &Path) -> Result<u64> {
     let encoded = std::ffi::CString::new(path.as_os_str().as_bytes())?;
     let mut stat = std::mem::MaybeUninit::<libc::statvfs>::uninit();
@@ -246,6 +253,28 @@ fn free_bytes(path: &Path) -> Result<u64> {
     }
     let stat = unsafe { stat.assume_init() };
     Ok(stat.f_bavail.saturating_mul(stat.f_frsize))
+}
+#[cfg(windows)]
+fn free_bytes(path: &Path) -> Result<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    let wide: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+    let mut free_available: u64 = 0;
+    let ok = unsafe {
+        windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
+            wide.as_ptr(),
+            &mut free_available,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    if ok == 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    Ok(free_available)
 }
 
 impl Journal {
@@ -263,29 +292,32 @@ impl Journal {
         private_dir(state_dir)?;
         private_dir(&data_dir.join("audio"))?;
         private_dir(&state_dir.join("logs"))?;
-        let lock = OpenOptions::new()
+        let mut lock_opts = OpenOptions::new();
+        lock_opts
             .read(true)
             .write(true)
             .create(true)
-            .truncate(false)
-            .mode(0o600)
-            .open(data_dir.join("journal.lock"))?;
+            .truncate(false);
+        #[cfg(unix)]
+        lock_opts.mode(0o600);
+        let lock = lock_opts.open(data_dir.join("journal.lock"))?;
         lock.try_lock_exclusive()
             .context("another Feder instance owns this Journal")?;
         let db_path = data_dir.join("journal.sqlite3");
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&db_path)
-        {
+        let mut db_opts = OpenOptions::new();
+        db_opts.write(true).create_new(true);
+        #[cfg(unix)]
+        db_opts.mode(0o600);
+        match db_opts.open(&db_path) {
             Ok(file) => {
                 file.sync_all()?;
+                #[cfg(unix)]
                 File::open(data_dir)?.sync_all()?;
             }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e.into()),
         }
+        #[cfg(unix)]
         ensure!(
             fs::metadata(&db_path)?.permissions().mode() & 0o077 == 0,
             "Journal database must be user-only"
@@ -618,10 +650,11 @@ impl Journal {
             |r| r.get(0),
         )?;
         ensure!(present, "diagnostic attempt is unknown");
-        OpenOptions::new()
-            .append(true)
-            .create(true)
-            .mode(0o600)
+        let mut diag_opts = OpenOptions::new();
+        diag_opts.append(true).create(true);
+        #[cfg(unix)]
+        diag_opts.mode(0o600);
+        diag_opts
             .open(self.diagnostics_path(id))
             .map_err(Into::into)
     }

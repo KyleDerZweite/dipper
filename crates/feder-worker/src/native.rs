@@ -112,8 +112,13 @@ impl NativeRecognition {
         if settings.model_profile.is_transcribe_cpp() {
             return Self::prepare_transcribe_cpp(settings);
         }
-        use std::os::unix::ffi::OsStrExt;
-        let model = CString::new(settings.model_path.as_os_str().as_bytes())?;
+        #[cfg(unix)]
+        let model = {
+            use std::os::unix::ffi::OsStrExt;
+            CString::new(settings.model_path.as_os_str().as_bytes())?
+        };
+        #[cfg(not(unix))]
+        let model = CString::new(settings.model_path.to_string_lossy().as_bytes())?;
         let gpu_required = CString::new(settings.required_gpu.as_str())?;
         let mut gpu = NativeGpu {
             backend: [0; 64],

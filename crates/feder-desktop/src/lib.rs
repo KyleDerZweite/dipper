@@ -1,7 +1,14 @@
-//! Native KDE Wayland interaction, independent of the Tauri shell.
+//! Native desktop interaction, independent of the Tauri shell.
+#[cfg(target_os = "linux")]
 mod clipboard;
+#[cfg(target_os = "linux")]
 mod observer;
+#[cfg(target_os = "linux")]
 mod shortcuts;
+#[cfg(target_os = "windows")]
+mod windows;
+#[cfg(target_os = "windows")]
+use windows::{clipboard, observer, shortcuts};
 
 use anyhow::{Result, ensure};
 use async_trait::async_trait;
@@ -98,7 +105,8 @@ impl DesktopAdapter {
             .map(|s| s.binding.lock().unwrap().clone())
     }
 
-    /// GlobalShortcuts v1 uses KDE's own shortcut configuration UI.
+    /// Opens the OS shortcut configuration UI when applicable.
+    #[cfg(target_os = "linux")]
     pub async fn open_shortcut_settings(&self) -> Result<()> {
         let mut launcher = tokio::process::Command::new("systemsettings")
             .arg("kcm_keys")
@@ -111,6 +119,11 @@ impl DesktopAdapter {
         tokio::spawn(async move {
             let _ = launcher.wait().await;
         });
+        Ok(())
+    }
+
+    #[cfg(target_os = "windows")]
+    pub async fn open_shortcut_settings(&self) -> Result<()> {
         Ok(())
     }
 
@@ -263,6 +276,7 @@ impl Insertion for DesktopAdapter {
 
 /// Entrypoint for the separate, app-owned clipboard helper executable.
 #[doc(hidden)]
+#[cfg(target_os = "linux")]
 pub fn clipboard_helper() -> Result<()> {
     use std::io::{BufRead, Read, Write};
     use wl_clipboard_rs::{copy, paste};
@@ -350,5 +364,11 @@ pub fn clipboard_helper() -> Result<()> {
     verifier
         .join()
         .map_err(|_| anyhow::anyhow!("Clipboard verifier failed"))?;
+    Ok(())
+}
+
+#[doc(hidden)]
+#[cfg(target_os = "windows")]
+pub fn clipboard_helper() -> Result<()> {
     Ok(())
 }

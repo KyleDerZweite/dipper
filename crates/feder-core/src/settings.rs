@@ -1,10 +1,11 @@
 use crate::protocol::RecognitionModel;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
+#[cfg(unix)]
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::{
     fs::{self, OpenOptions},
     io::Write,
-    os::unix::fs::{OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
 };
 
@@ -295,17 +296,19 @@ impl Settings {
 pub(crate) fn save_json(path: &Path, bytes: &[u8]) -> Result<()> {
     let parent = path.parent().context("settings parent directory")?;
     fs::create_dir_all(parent)?;
+    #[cfg(unix)]
     fs::set_permissions(parent, fs::Permissions::from_mode(0o700))?;
     let temporary = parent.join(format!("settings-{}.tmp", uuid::Uuid::new_v4()));
     let result = (|| {
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&temporary)?;
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        opts.mode(0o600);
+        let mut file = opts.open(&temporary)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         fs::rename(&temporary, path)?;
+        #[cfg(unix)]
         fs::File::open(parent)?.sync_all()?;
         Ok(())
     })();

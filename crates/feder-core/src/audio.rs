@@ -1,10 +1,11 @@
 //! Private-store RF64 audio. Capture samples are preserved as IEEE float bits.
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
+#[cfg(unix)]
+use std::os::unix::fs::OpenOptionsExt;
 use std::{
     fs::{File, OpenOptions},
     io::{Read, Seek, SeekFrom, Write},
-    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
 };
 
@@ -63,14 +64,14 @@ fn header(frames: u64) -> Result<[u8; DATA_OFFSET as usize]> {
 
 impl AudioWriter {
     pub(crate) fn create(path: &Path) -> Result<Self> {
-        let mut file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(path)?;
+        let mut opts = OpenOptions::new();
+        opts.read(true).write(true).create_new(true);
+        #[cfg(unix)]
+        opts.mode(0o600);
+        let mut file = opts.open(path)?;
         file.write_all(&header(0)?)?;
         file.sync_all()?;
+        #[cfg(unix)]
         File::open(path.parent().context("audio has no parent directory")?)?.sync_all()?;
         Ok(Self {
             file,

@@ -1,5 +1,7 @@
 //! Worker-side immutable RF64 model-input preparation.
 pub mod artifacts;
+mod native;
+pub mod runner;
 use anyhow::{Context, Result, ensure};
 use feder_core::protocol::{AudioSource, ModelInputProvenance};
 use rubato::{FftFixedInOut, Resampler};

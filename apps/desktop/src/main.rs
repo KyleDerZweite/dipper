@@ -1,8 +1,28 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod cleanup_models;
 mod models;
+#[cfg(target_os = "linux")]
 mod overlay;
+#[cfg(not(target_os = "linux"))]
+mod overlay {
+    use feder_core::dictation::DictationSnapshot;
+    use tokio::sync::watch;
+
+    pub fn listen(_state: watch::Receiver<DictationSnapshot>, _levels: watch::Receiver<f32>) {}
+}
 mod paths;
+#[cfg(target_os = "linux")]
 mod quick_panel;
+#[cfg(not(target_os = "linux"))]
+mod quick_panel {
+    use anyhow::Result;
+    use tokio_util::sync::CancellationToken;
+
+    pub async fn place(_x: f64, _y: f64, _cancel: CancellationToken) -> Result<()> {
+        Ok(())
+    }
+}
 mod updater;
 use anyhow::Result;
 use async_trait::async_trait;
@@ -1204,6 +1224,16 @@ fn request_quit(app: &tauri::AppHandle) {
     });
 }
 fn main() -> Result<()> {
+    #[cfg(target_os = "windows")]
+    {
+        let mut args = std::env::args().skip(1);
+        if args.next().as_deref() == Some("--worker") {
+            let encoded = args
+                .next()
+                .ok_or_else(|| anyhow::anyhow!("missing worker launch frame"))?;
+            feder_worker::runner::run_worker_frame(&encoded);
+        }
+    }
     if std::env::args().any(|arg| arg == "--version") {
         println!(
             "Feder {} ({})",
@@ -1212,6 +1242,7 @@ fn main() -> Result<()> {
         );
         return Ok(());
     }
+    #[cfg(unix)]
     unsafe {
         libc::umask(0o077);
     }
