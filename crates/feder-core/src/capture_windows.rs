@@ -304,11 +304,12 @@ impl CaptureSession {
 
         let Some(device) = device else {
             let msg = "no Windows audio input device available".to_string();
+            let ring_capacity_frames = ticket.ring.capacity();
             let _ = ticket.finish_with_diagnostics(
                 CaptureStop::Failed(msg.clone()),
                 Some(CaptureDiagnostics {
                     duration_ms: started_at.elapsed().as_millis().min(u64::MAX as u128) as u64,
-                    ring_capacity_frames: ticket.ring.capacity(),
+                    ring_capacity_frames,
                     pipewire_error: Some(msg.clone()),
                     ..Default::default()
                 }),
@@ -320,11 +321,12 @@ impl CaptureSession {
             Ok(cfg) => cfg,
             Err(err) => {
                 let msg = format!("cannot query Windows input config: {err}");
+                let ring_capacity_frames = ticket.ring.capacity();
                 let _ = ticket.finish_with_diagnostics(
                     CaptureStop::Failed(msg.clone()),
                     Some(CaptureDiagnostics {
                         duration_ms: started_at.elapsed().as_millis().min(u64::MAX as u128) as u64,
-                        ring_capacity_frames: ticket.ring.capacity(),
+                        ring_capacity_frames,
                         pipewire_error: Some(msg.clone()),
                         ..Default::default()
                     }),
