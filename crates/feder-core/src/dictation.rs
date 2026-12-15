@@ -618,6 +618,13 @@ impl Dictation {
             config,
             policy: SupervisorPolicy::default(),
         };
+        if settings.cleanup.enabled {
+            let cleanup = self.cleanup.clone();
+            let cleanup_settings = settings.cleanup.clone();
+            tokio::spawn(async move {
+                cleanup.prewarm(&cleanup_settings).await;
+            });
+        }
         let worker_result = supervisor
             .prepare(
                 JobIdentity {

@@ -89,6 +89,7 @@ extern "C" void * feder_whisper_prepare(const char * model, const char * require
         auto parameters = whisper_context_default_params();
         parameters.use_gpu = true;
         parameters.gpu_device = selected;
+        parameters.flash_attn = true;
         context->native = whisper_init_from_file_with_params(model, parameters);
         if (!context->native) throw std::runtime_error("Whisper initialization failed");
         if (!context->gpu_selected || context->gpu_failed) throw std::runtime_error("Vulkan initialization failed; CPU fallback rejected");
@@ -129,14 +130,19 @@ extern "C" int feder_whisper_recognize(void * opaque, const float * samples, int
 #ifdef FEDER_HAS_WHISPER
     try {
         auto * context = static_cast<FederContext *>(opaque);
-        auto parameters = whisper_full_default_params(WHISPER_SAMPLING_BEAM_SEARCH);
+        auto parameters = whisper_full_default_params(
+            beam <= 1 ? WHISPER_SAMPLING_GREEDY : WHISPER_SAMPLING_BEAM_SEARCH);
         parameters.language = language;
         // "auto" detects the spoken language and continues transcription. In the
         // pinned API, detect_language=true returns after detection without text.
         parameters.detect_language = false;
         parameters.translate = false;
         parameters.n_threads = threads;
-        parameters.beam_search.beam_size = beam;
+        if (beam <= 1) {
+            parameters.greedy.best_of = 1;
+        } else {
+            parameters.beam_search.beam_size = beam;
+        }
         parameters.no_context = true;
         parameters.initial_prompt = nullptr;
         parameters.vad = false;
