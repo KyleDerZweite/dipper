@@ -187,10 +187,10 @@ pub(crate) mod clipboard {
     use feder_core::target::{DispatchStage, TargetPermit};
     use std::{path::PathBuf, ptr, thread, time::Duration};
     use windows_sys::Win32::{
-        Foundation::HGLOBAL,
+        Foundation::{GlobalFree, HGLOBAL},
         System::{
             DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData},
-            Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalFree, GlobalLock, GlobalUnlock},
+            Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock},
             Ole::CF_UNICODETEXT,
         },
     };
