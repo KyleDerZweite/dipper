@@ -822,7 +822,8 @@ async fn check_setup_paths(
             let model_issue = model_exists
                 .then(|| model_header_issue(&settings.model_path, settings.model_profile))
                 .flatten();
-            let runtime_exists = settings.native_lib_dir.join("libwhisper.so").is_file();
+            let runtime_exists = cfg!(target_os = "windows")
+                || settings.native_lib_dir.join("libwhisper.so").is_file();
             let validation = settings.ready_for_recognition();
             (
                 model_exists,

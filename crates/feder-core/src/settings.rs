@@ -223,14 +223,23 @@ pub struct Settings {
 
 impl Settings {
     pub fn defaults(data_dir: &Path) -> Self {
+        let default_model_file = if cfg!(target_os = "windows") {
+            "models/ggml-large-v3-turbo-q8_0.bin"
+        } else {
+            "models/ggml-large-v3-turbo.bin"
+        };
         let model_path = std::env::var_os("FEDER_MODEL_PATH")
             .map(PathBuf::from)
-            .unwrap_or_else(|| data_dir.join("models/ggml-large-v3-turbo.bin"));
+            .unwrap_or_else(|| data_dir.join(default_model_file));
         let native_lib_dir = std::env::var_os("FEDER_WHISPER_DIR")
             .map(|dir| PathBuf::from(dir).join("build/bin"))
             .unwrap_or_else(|| data_dir.join("runtime/lib"));
         Self {
-            model_profile: RecognitionModel::LargeV3Turbo,
+            model_profile: if cfg!(target_os = "windows") {
+                RecognitionModel::LargeV3TurboQ8_0
+            } else {
+                RecognitionModel::LargeV3Turbo
+            },
             input_name: None,
             model_path,
             native_lib_dir,
@@ -280,6 +289,7 @@ impl Settings {
             self.model_path.is_file(),
             "Whisper model is unavailable. Set its path in Settings."
         );
+        #[cfg(not(target_os = "windows"))]
         ensure!(
             self.native_lib_dir.join("libwhisper.so").is_file(),
             "Whisper runtime is unavailable. Set its library directory in Settings."
