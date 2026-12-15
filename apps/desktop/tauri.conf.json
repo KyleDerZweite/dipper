@@ -28,7 +28,8 @@
   "bundle": {
     "active": false,
     "icon": [
-      "../../Logo.png"
+      "../../Logo.png",
+      "icon.ico"
     ]
   }
 }

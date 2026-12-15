@@ -286,12 +286,13 @@ async fn drain_diagnostics(
     mut stderr: tokio::process::ChildStderr,
     path: PathBuf,
 ) -> DiagnosticReport {
+    #[cfg(unix)]
     use std::os::unix::fs::OpenOptionsExt;
-    let opened = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&path);
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    opts.mode(0o600);
+    let opened = opts.open(&path);
     let mut error = opened
         .as_ref()
         .err()

@@ -1,10 +1,11 @@
 use anyhow::{Context, Result, ensure};
 use feder_core::protocol::{ArtifactFingerprint, RuntimeProvenance, WHISPER_REVISION};
 use sha2::{Digest, Sha256};
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
 use std::{
     fs::{self, File, Metadata},
     io::Read,
-    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
     time::UNIX_EPOCH,
 };
@@ -37,14 +38,34 @@ struct Stamp {
 
 impl From<&Metadata> for Stamp {
     fn from(value: &Metadata) -> Self {
-        Self {
-            bytes: value.len(),
-            device: value.dev(),
-            inode: value.ino(),
-            modified_s: value.mtime(),
-            modified_ns: value.mtime_nsec(),
-            changed_s: value.ctime(),
-            changed_ns: value.ctime_nsec(),
+        #[cfg(unix)]
+        {
+            Self {
+                bytes: value.len(),
+                device: value.dev(),
+                inode: value.ino(),
+                modified_s: value.mtime(),
+                modified_ns: value.mtime_nsec(),
+                changed_s: value.ctime(),
+                changed_ns: value.ctime_nsec(),
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            let modified = value
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .unwrap_or_default();
+            Self {
+                bytes: value.len(),
+                device: 0,
+                inode: 0,
+                modified_s: modified.as_secs() as i64,
+                modified_ns: modified.subsec_nanos() as i64,
+                changed_s: 0,
+                changed_ns: 0,
+            }
         }
     }
 }

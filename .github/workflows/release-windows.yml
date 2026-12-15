@@ -1,0 +1,90 @@
+name: Build Windows portable release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  WHISPER_REVISION: "0c7be696371069e0baa2515ed7aa08d5a5473aa6"
+
+jobs:
+  build-windows-portable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@1.95.0
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Vulkan SDK
+        uses: humbletim/setup-vulkan-sdk@v1.2.0
+        with:
+          vulkan-query-version: latest
+          vulkan-use-cache: true
+
+      - name: Clone and build pinned whisper.cpp (Vulkan)
+        shell: pwsh
+        run: |
+          $whisperDir = Join-Path $env:RUNNER_TEMP "whisper.cpp"
+          git clone https://github.com/ggml-org/whisper.cpp.git $whisperDir
+          Push-Location $whisperDir
+          git checkout $env:WHISPER_REVISION
+          cmake -B build -DGGML_VULKAN=ON -DBUILD_SHARED_LIBS=ON -DWHISPER_BUILD_EXAMPLES=OFF -DWHISPER_BUILD_TESTS=OFF
+          cmake --build build --config Release --parallel
+          Pop-Location
+          "FEDER_WHISPER_DIR=$whisperDir" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Build feder.exe and feder-worker.exe
+        shell: pwsh
+        run: |
+          cargo build --release -p feder -p feder-worker --locked
+
+      - name: Assemble portable Windows bundle
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "feder-windows-x86_64-portable"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target\release\feder.exe" $stage
+          Copy-Item "target\release\feder-worker.exe" $stage
+          New-Item -ItemType File -Force -Path (Join-Path $stage "portable.flag") | Out-Null
+
+          $dllDirs = @(
+            (Join-Path $env:FEDER_WHISPER_DIR "build\bin\Release"),
+            (Join-Path $env:FEDER_WHISPER_DIR "build\bin")
+          )
+          foreach ($dir in $dllDirs) {
+            if (Test-Path $dir) {
+              Get-ChildItem -Path $dir -Filter "*.dll" | ForEach-Object {
+                Copy-Item $_.FullName $stage -Force
+              }
+            }
+          }
+
+          $zipPath = Join-Path $env:GITHUB_WORKSPACE "feder-windows-x86_64-portable.zip"
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zipPath -Force
+          Get-ChildItem $stage
+
+      - name: Upload portable Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: feder-windows-x86_64-portable
+          path: feder-windows-x86_64-portable.zip
+
+      - name: Attach to GitHub Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "Feder $tag" --generate-notes
+          }
+          gh release upload $tag feder-windows-x86_64-portable.zip --clobber

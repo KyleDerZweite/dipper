@@ -1,8 +1,12 @@
-//! Input discovery and native PipeWire capture, independent of desktop controls.
+//! Input discovery and native capture, independent of desktop controls.
 use crate::journal::{CaptureOutcome, CaptureTicket};
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result};
+#[cfg(target_os = "linux")]
+use anyhow::{bail, ensure};
 use serde::{Deserialize, Serialize};
+#[cfg(target_os = "linux")]
 use serde_json::Value;
+#[cfg(target_os = "linux")]
 use std::{
     io::Read,
     process::{Command, Stdio},
@@ -15,6 +19,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(target_os = "windows")]
+pub(crate) use crate::capture_windows::SampleRing;
+#[cfg(target_os = "windows")]
+pub use crate::capture_windows::{Capture, CaptureSession};
+
+#[cfg(target_os = "linux")]
 unsafe extern "C" {
     fn feder_pipewire_version() -> *const std::ffi::c_char;
     fn feder_pipewire_init();
@@ -34,6 +44,7 @@ unsafe extern "C" {
     );
 }
 
+#[cfg(target_os = "linux")]
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct NativeCaptureStats {
@@ -48,6 +59,7 @@ struct NativeCaptureStats {
     core_error: [std::ffi::c_char; 256],
 }
 
+#[cfg(target_os = "linux")]
 impl Default for NativeCaptureStats {
     fn default() -> Self {
         Self {
@@ -64,14 +76,18 @@ impl Default for NativeCaptureStats {
     }
 }
 
+#[cfg(target_os = "linux")]
 pub(crate) struct SampleRing {
     raw: NonNull<std::ffi::c_void>,
     capacity: u64,
     pub written: AtomicU64,
 }
 // C atomics implement an SPSC ring. Only Capture produces and one writer consumes.
+#[cfg(target_os = "linux")]
 unsafe impl Send for SampleRing {}
+#[cfg(target_os = "linux")]
 unsafe impl Sync for SampleRing {}
+#[cfg(target_os = "linux")]
 impl SampleRing {
     pub(crate) fn new(capacity: u64) -> Result<Arc<Self>> {
         Ok(Arc::new(Self {
@@ -122,6 +138,7 @@ impl SampleRing {
         unsafe { feder_ring_push(self.raw.as_ptr(), samples.as_ptr(), samples.len() as u64) != 0 }
     }
 }
+#[cfg(target_os = "linux")]
 impl Drop for SampleRing {
     fn drop(&mut self) {
         unsafe { feder_ring_free(self.raw.as_ptr()) }
@@ -151,7 +168,9 @@ impl InputCatalog {
             .context("selected input is unavailable")
     }
 }
+#[cfg(target_os = "linux")]
 pub struct Capture;
+#[cfg(target_os = "linux")]
 impl Capture {
     pub fn backend_version() -> String {
         // PipeWire returns a static version string; this does not initialize capture.
@@ -298,6 +317,7 @@ pub struct CaptureProgress {
     pub audio_level: f32,
     pub error: Option<String>,
 }
+#[cfg(target_os = "linux")]
 pub struct CaptureSession {
     native: Option<NonNull<std::ffi::c_void>>,
     ticket: Option<CaptureTicket>,
@@ -305,7 +325,9 @@ pub struct CaptureSession {
     first_frame_ms: AtomicU64,
 }
 // Session owns the native handle. Access is serialized by its mutable stop/Drop.
+#[cfg(target_os = "linux")]
 unsafe impl Send for CaptureSession {}
+#[cfg(target_os = "linux")]
 impl CaptureSession {
     pub fn start(ticket: CaptureTicket, input: &InputDevice) -> Result<Self> {
         static INITIALIZE: std::sync::Once = std::sync::Once::new();
@@ -386,6 +408,7 @@ impl CaptureSession {
         ticket.finish_with_diagnostics(reason, Some(diag))
     }
 }
+#[cfg(target_os = "linux")]
 impl Drop for CaptureSession {
     fn drop(&mut self) {
         let mut stats = NativeCaptureStats::default();
@@ -410,6 +433,7 @@ impl Drop for CaptureSession {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn cstr_to_option(buf: &[std::ffi::c_char]) -> Option<String> {
     let nul = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
     if nul == 0 {
@@ -420,6 +444,7 @@ fn cstr_to_option(buf: &[std::ffi::c_char]) -> Option<String> {
     if s.is_empty() { None } else { Some(s) }
 }
 
+#[cfg(target_os = "linux")]
 fn build_diagnostics(
     elapsed: Duration,
     first_frame_ms: Option<u64>,

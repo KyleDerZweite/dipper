@@ -22,25 +22,55 @@ fn main() {
                 && String::from_utf8_lossy(&revision.stdout).trim() == REVISION,
             "FEDER_WHISPER_DIR must contain exact pinned whisper.cpp revision {REVISION}"
         );
-        let library = directory.join("build/bin");
-        assert!(
-            library.join("libwhisper.so").exists() && library.join("libggml-vulkan.so").exists(),
-            "configured whisper.cpp needs matching shared Vulkan build/bin libraries"
-        );
-        build
-            .define("FEDER_HAS_WHISPER", None)
-            .include(directory.join("include"))
-            .include(directory.join("ggml/include"));
-        // cc emits the bridge first so downstream native symbols follow it in link order.
-        build.compile("feder_whisper_bridge");
-        println!("cargo:rustc-link-search=native={}", library.display());
-        for name in ["whisper", "ggml", "ggml-base", "ggml-vulkan"] {
-            println!("cargo:rustc-link-lib=dylib={name}");
-        }
-        if env::var("PROFILE").as_deref() == Ok("release") {
-            println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN/runtime/build/bin");
+        let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+        if target_os == "windows" {
+            let candidates = [
+                directory.join("build/bin/Release"),
+                directory.join("build/bin"),
+                directory.join("build/src/Release"),
+                directory.join("build/ggml/src/Release"),
+                directory.join("build/ggml/src/ggml-vulkan/Release"),
+            ];
+            let has_whisper = candidates
+                .iter()
+                .any(|d| d.join("whisper.lib").exists() || d.join("whisper.dll").exists());
+            assert!(
+                has_whisper,
+                "configured whisper.cpp needs built Windows libraries under build/"
+            );
+            build
+                .define("FEDER_HAS_WHISPER", None)
+                .include(directory.join("include"))
+                .include(directory.join("ggml/include"));
+            build.compile("feder_whisper_bridge");
+            for dir in candidates.iter().filter(|d| d.exists()) {
+                println!("cargo:rustc-link-search=native={}", dir.display());
+            }
+            for name in ["whisper", "ggml", "ggml-base", "ggml-vulkan"] {
+                println!("cargo:rustc-link-lib=dylib={name}");
+            }
         } else {
-            println!("cargo:rustc-link-arg=-Wl,-rpath,{}", library.display());
+            let library = directory.join("build/bin");
+            assert!(
+                library.join("libwhisper.so").exists()
+                    && library.join("libggml-vulkan.so").exists(),
+                "configured whisper.cpp needs matching shared Vulkan build/bin libraries"
+            );
+            build
+                .define("FEDER_HAS_WHISPER", None)
+                .include(directory.join("include"))
+                .include(directory.join("ggml/include"));
+            // cc emits the bridge first so downstream native symbols follow it in link order.
+            build.compile("feder_whisper_bridge");
+            println!("cargo:rustc-link-search=native={}", library.display());
+            for name in ["whisper", "ggml", "ggml-base", "ggml-vulkan"] {
+                println!("cargo:rustc-link-lib=dylib={name}");
+            }
+            if env::var("PROFILE").as_deref() == Ok("release") {
+                println!("cargo:rustc-link-arg=-Wl,-rpath,$ORIGIN/runtime/build/bin");
+            } else {
+                println!("cargo:rustc-link-arg=-Wl,-rpath,{}", library.display());
+            }
         }
     } else {
         // Builds and public transport/audio tests remain possible without a native install.

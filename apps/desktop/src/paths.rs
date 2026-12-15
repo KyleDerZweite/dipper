@@ -1,9 +1,10 @@
 use anyhow::{Context, Result, ensure};
+#[cfg(unix)]
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::{
     env,
     fs::{self, OpenOptions},
     io::Write,
-    os::unix::fs::{OpenOptionsExt, PermissionsExt},
     path::PathBuf,
 };
 
@@ -18,17 +19,18 @@ pub struct AppPaths {
 impl AppPaths {
     pub fn lock_session(&self) -> Result<fs::File> {
         use fs2::FileExt;
+        #[cfg(unix)]
         let runtime = PathBuf::from(
             env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is unavailable")?,
         );
+        #[cfg(windows)]
+        let runtime = env::temp_dir();
         ensure!(runtime.is_absolute(), "runtime directory must be absolute");
-        let lock = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .mode(0o600)
-            .open(runtime.join("feder-app.lock"))?;
+        let mut opts = OpenOptions::new();
+        opts.read(true).write(true).create(true).truncate(false);
+        #[cfg(unix)]
+        opts.mode(0o600);
+        let lock = opts.open(runtime.join("feder-app.lock"))?;
         lock.try_lock_exclusive()
             .context("Feder is already running in this desktop session")?;
         let executable = env::current_exe()?;
@@ -48,27 +50,68 @@ impl AppPaths {
     }
 
     pub fn resolve() -> Result<Self> {
-        let home = env::var_os("HOME").context("HOME is unavailable")?;
-        let home = PathBuf::from(home);
-        let data = app_storage_dir(&home, "DATA_DIR", "XDG_DATA_HOME", ".local/share");
-        let state = app_storage_dir(&home, "STATE_DIR", "XDG_STATE_HOME", ".local/state");
-        ensure!(
-            data.is_absolute() && state.is_absolute(),
-            "application storage paths must be absolute"
-        );
         let executable = env::current_exe()?;
         let bin = executable
             .parent()
             .context("application executable directory")?;
+        #[cfg(unix)]
+        let (data, state) = {
+            let home = PathBuf::from(env::var_os("HOME").context("HOME is unavailable")?);
+            let data = app_storage_dir(&home, "DATA_DIR", "XDG_DATA_HOME", ".local/share");
+            let state = app_storage_dir(&home, "STATE_DIR", "XDG_STATE_HOME", ".local/state");
+            (data, state)
+        };
+        #[cfg(windows)]
+        let (data, state) = {
+            let portable = bin.join("portable.flag").exists() || bin.join("feder-data").is_dir();
+            let base = if portable {
+                bin.join("feder-data")
+            } else {
+                env::var_os("LOCALAPPDATA")
+                    .map(PathBuf::from)
+                    .or_else(|| {
+                        env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join("AppData\\Local"))
+                    })
+                    .context("LOCALAPPDATA is unavailable")?
+                    .join("Feder")
+            };
+            let data = env::var_os("FEDER_DATA_DIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| base.join("data"));
+            let state = env::var_os("FEDER_STATE_DIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| base.join("state"));
+            (data, state)
+        };
+        ensure!(
+            data.is_absolute() && state.is_absolute(),
+            "application storage paths must be absolute"
+        );
+        let worker_name = if cfg!(windows) {
+            "feder-worker.exe"
+        } else {
+            "feder-worker"
+        };
+        let clipboard_name = if cfg!(windows) {
+            "feder-clipboard.exe"
+        } else {
+            "feder-clipboard"
+        };
         Ok(Self {
             settings: data.join("settings.json"),
             data,
             state,
-            worker: bin.join("feder-worker"),
-            clipboard_helper: bin.join("feder-clipboard"),
+            worker: bin.join(worker_name),
+            clipboard_helper: bin.join(clipboard_name),
         })
     }
 
+    #[cfg(not(unix))]
+    pub fn ensure_desktop_identity(&self) -> Result<()> {
+        Ok(())
+    }
+
+    #[cfg(unix)]
     pub fn ensure_desktop_identity(&self) -> Result<()> {
         let home = PathBuf::from(env::var_os("HOME").context("HOME is unavailable")?);
         let applications = env::var_os("XDG_DATA_HOME")
@@ -144,12 +187,14 @@ impl AppPaths {
     pub fn private_directories(&self) -> Result<()> {
         for path in [&self.data, &self.state] {
             fs::create_dir_all(path)?;
+            #[cfg(unix)]
             fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
         }
         Ok(())
     }
 }
 
+#[cfg(unix)]
 fn app_storage_dir(
     home: &std::path::Path,
     suffix: &str,
@@ -165,6 +210,7 @@ fn app_storage_dir(
         .join("feder/app")
 }
 
+#[cfg(unix)]
 fn atomic_write(path: &std::path::Path, bytes: &[u8]) -> Result<()> {
     let parent = path.parent().context("branding destination directory")?;
     let temporary = parent.join(format!(".feder-branding-{}", uuid::Uuid::new_v4()));

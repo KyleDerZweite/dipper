@@ -1,6 +1,9 @@
 fn main() {
     println!("cargo:rerun-if-changed=native/capture.c");
     println!("cargo:rerun-if-env-changed=FEDER_PIPEWIRE_PREFIX");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("linux") {
+        return;
+    }
     let prefix = std::env::var("FEDER_PIPEWIRE_PREFIX").unwrap_or_else(|_| "/usr".into());
     let include = if std::path::Path::new(&prefix)
         .join("usr/include/pipewire-0.3")
