@@ -257,7 +257,7 @@
                 </div>
                 <div class="field">
                   <label for="model">Model file</label>
-                  <input id="model" class="path-input" required pattern="/.*" spellcheck="false" placeholder="/path/to/ggml-large-v3-turbo-q8_0.bin" aria-describedby="model-help">
+                  <input id="model" class="path-input" required pattern="(/.*|[A-Za-z]:[\\/].*|\\\\.*)" spellcheck="false" placeholder="/path/to/ggml-large-v3-turbo-q8_0.bin" aria-describedby="model-help">
                   <p id="model-help" class="field-help">GGML binary file matching the selected model profile above.</p>
                   <div class="model-download-row">
                     <button id="download-model" type="button" class="secondary-button">Download selected model</button>
@@ -269,7 +269,7 @@
                 </div>
                 <div class="field field-last">
                   <label for="runtime">Runtime library directory</label>
-                  <input id="runtime" class="path-input" required pattern="/.*" spellcheck="false" placeholder="/path/to/whisper.cpp/build/bin" aria-describedby="runtime-help">
+                  <input id="runtime" class="path-input" required pattern="(/.*|[A-Za-z]:[\\/].*|\\\\.*)" spellcheck="false" placeholder="/path/to/whisper.cpp/build/bin" aria-describedby="runtime-help">
                   <p id="runtime-help" class="field-help">Directory containing <span class="mono-inline">libwhisper.so</span> and Vulkan/GGML runtime libraries.</p>
                 </div>
               </section>
