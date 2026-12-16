@@ -107,7 +107,7 @@ fn get_models(state: State<'_, AppState>) -> Vec<models::ModelEntryView> {
     let models_json = state
         .models_dir
         .parent()
-        .map(|p| p.join("app/models.json"))
+        .map(|p| p.join("models.json"))
         .unwrap_or_else(|| state.models_dir.join("models.json"));
     models::load_models(&models_json, &state.models_dir)
 }
@@ -253,6 +253,7 @@ static DOWNLOAD_CANCELLED: AtomicBool = AtomicBool::new(false);
 // Default models are fetched on demand from the official whisper.cpp
 // Hugging Face repository; releases ship without any model file.
 const MODEL_CATALOG: &[ModelDownload] = &[
+    #[cfg(not(target_os = "windows"))]
     ModelDownload {
         profile: "parakeet_ultra_q8_0",
         file_name: "parakeet-ultra-Q8_0.gguf",
@@ -510,6 +511,7 @@ struct AudioPreview {
 }
 #[derive(Serialize)]
 struct SetupStatus {
+    platform: String,
     model_exists: bool,
     model_size_bytes: Option<u64>,
     model_issue: Option<String>,
@@ -863,15 +865,19 @@ async fn check_setup_paths(
         && issue.is_none();
     #[cfg(target_os = "windows")]
     let (compute_device, compute_backend) = {
-        let devices = feder_worker::list_compute_devices();
-        match devices.into_iter().next() {
-            Some(dev) => (Some(dev.description), Some(dev.backend)),
+        // Probing devices can be slow (Vulkan enumeration); cache for process life.
+        static COMPUTE_DEVICES: std::sync::OnceLock<Vec<feder_core::protocol::GpuIdentity>> =
+            std::sync::OnceLock::new();
+        let devices = COMPUTE_DEVICES.get_or_init(feder_worker::list_compute_devices);
+        match devices.first() {
+            Some(dev) => (Some(dev.description.clone()), Some(dev.backend.clone())),
             None => (Some("CPU (Fallback)".into()), Some("CPU".into())),
         }
     };
     #[cfg(not(target_os = "windows"))]
     let (compute_device, compute_backend): (Option<String>, Option<String>) = (None, None);
     Ok(SetupStatus {
+        platform: std::env::consts::OS.to_string(),
         model_exists,
         model_size_bytes,
         model_issue,
@@ -1207,18 +1213,29 @@ async fn check_for_updates(app: tauri::AppHandle) -> Result<updater::UpdateState
 
 #[tauri::command]
 fn restart_to_update(app: tauri::AppHandle) -> Result<(), String> {
-    let exec = updater::preferred_exec_path();
-    std::process::Command::new("sh")
-        .arg("-c")
-        .arg("sleep 1; exec \"$1\" --show")
-        .arg("feder-restart")
-        .arg(&exec)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .map_err(|e| format!("Failed to schedule restart: {e}"))?;
-    request_quit(&app);
+    #[cfg(target_os = "windows")]
+    {
+        let _ = &app;
+        return Err(
+            "Automatic updates are not supported on Windows yet. Install the new version manually."
+                .into(),
+        );
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let exec = updater::preferred_exec_path();
+        std::process::Command::new("sh")
+            .arg("-c")
+            .arg("sleep 1; exec \"$1\" --show")
+            .arg("feder-restart")
+            .arg(&exec)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| format!("Failed to schedule restart: {e}"))?;
+        request_quit(&app);
+    }
     Ok(())
 }
 
@@ -1291,12 +1308,9 @@ fn main() -> Result<()> {
                 None => Arc::new(UnavailableInsertion(desktop_error.clone().unwrap_or_default())),
             };
             if let Some(native) = &native
-                && let Err(error) = tauri::async_runtime::block_on(native.restore_hold()) { eprintln!("Feder shortcut restore: {error:#}"); }
-            let models_dir = paths
-                .data
-                .parent()
-                .ok_or_else(|| anyhow::anyhow!("application data directory"))?
-                .join("models");
+                && let Err(error) =
+                    tauri::async_runtime::block_on(native.restore_hold(Some(&settings.preferred_hold))) { eprintln!("Feder shortcut restore: {error:#}"); }
+            let models_dir = paths.data.join("models");
             let dictation = Dictation::new(journal, insertion, paths.worker, paths.settings.clone(), settings);
             {
                 let watch_handle = app.handle().clone();
@@ -1325,11 +1339,15 @@ fn main() -> Result<()> {
             };
             app.manage(AppState {
                 _session_lock: session_lock, models_dir, dictation: dictation.clone(), desktop: native.clone(), desktop_error, shutting_down: AtomicBool::new(false), exit_ready: AtomicBool::new(false), quick_generation: AtomicU64::new(0), quick_request: std::sync::Mutex::new(None), quick_placement_gate: tokio::sync::Mutex::new(()), quick_cancel: tokio_util::sync::CancellationToken::new(), quick_tasks: tokio_util::task::TaskTracker::new(), update_state: std::sync::Mutex::new(initial_update) });
-            let update_handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-                let _ = run_update_check(&update_handle).await;
-            });
+            // The signed tar.gz/minisign auto-update flow is Linux-only for now.
+            #[cfg(not(target_os = "windows"))]
+            {
+                let update_handle = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                    let _ = run_update_check(&update_handle).await;
+                });
+            }
             let status = MenuItem::with_id(app, "status", "Feder: Ready", false, None::<&str>)?;
             let settings_item = MenuItem::with_id(app, "settings", "Open Feder", true, None::<&str>)?;
             let cancel = MenuItem::with_id(app, "cancel", "Cancel dictation", false, None::<&str>)?;
@@ -1427,12 +1445,17 @@ mod tests {
 
     #[test]
     fn model_catalog_matches_builtin_profiles() {
-        for profile in ["parakeet_ultra_q8_0", "large_v3_turbo_q8_0"] {
-            let entry = catalog_entry(profile).expect("profile is in the catalog");
+        for entry_model in MODEL_CATALOG {
+            let entry = catalog_entry(entry_model.profile).expect("profile is in the catalog");
             assert!(entry.size_bytes > 0);
             assert!(entry.file_name.starts_with("ggml-") || entry.file_name.ends_with(".gguf"));
             assert!(model_download_url(entry.file_name).starts_with("https://huggingface.co/"));
         }
+        assert!(catalog_entry("large_v3_turbo_q8_0").is_ok());
+        #[cfg(not(target_os = "windows"))]
+        assert!(catalog_entry("parakeet_ultra_q8_0").is_ok());
+        #[cfg(target_os = "windows")]
+        assert!(catalog_entry("parakeet_ultra_q8_0").is_err());
         assert!(catalog_entry("unknown").is_err());
     }
 }

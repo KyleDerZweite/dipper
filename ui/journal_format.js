@@ -128,7 +128,7 @@
   // selected profile's standard file in the same directory. Custom names stay.
   function modelPathForProfile(currentPath, profileId) {
     const path = typeof currentPath === "string" ? currentPath.trim() : "";
-    const slash = path.lastIndexOf("/");
+    const slash = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
     if (slash < 0) return path;
     const known = MODEL_PROFILES.map((profile) => profile.defaultFilename);
     if (!known.includes(path.slice(slash + 1))) return path;
@@ -548,6 +548,7 @@
           detail: "Model file not found at configured path",
         };
 
+    const isWindows = setupStatus.platform === "windows";
     const runtimeItem = setupStatus.runtime_exists
       ? setupStatus.compute_device
         ? {
@@ -563,20 +564,36 @@
                 ? "No Vulkan GPU detected; using CPU fallback"
                 : `${setupStatus.compute_device} (${setupStatus.compute_backend || "Vulkan"})`,
           }
+        : isWindows
+          ? {
+              id: "runtime",
+              label: "Runtime",
+              status: "ok",
+              summary: "Built-in",
+              detail: "Native runtime is built into Feder",
+            }
+          : {
+              id: "runtime",
+              label: "Runtime",
+              status: "ok",
+              summary: "libwhisper.so",
+              detail: "Native Whisper runtime library found",
+            }
+      : isWindows
+        ? {
+            id: "runtime",
+            label: "Runtime",
+            status: "error",
+            summary: "Missing runtime",
+            detail: "Native runtime is not available",
+          }
         : {
             id: "runtime",
             label: "Runtime",
-            status: "ok",
-            summary: "libwhisper.so",
-            detail: "Native Whisper runtime library found",
-          }
-      : {
-          id: "runtime",
-          label: "Runtime",
-          status: "error",
-          summary: "Missing libwhisper.so",
-          detail: "libwhisper.so not found in runtime library directory",
-        };
+            status: "error",
+            summary: "Missing libwhisper.so",
+            detail: "libwhisper.so not found in runtime library directory",
+          };
 
     const shortcutItem = !setupStatus.desktop_ready
       ? {

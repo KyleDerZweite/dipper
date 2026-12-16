@@ -316,3 +316,41 @@ test("modelPathForProfile swaps standard filenames and keeps custom ones", () =>
   );
   assert.equal(F.modelPathForProfile("", "large_v3_turbo_q8_0"), "");
 });
+
+test("modelPathForProfile handles Windows backslash paths", () => {
+  const dir = "C:\\Users\\user\\Feder\\data\\models\\";
+  assert.equal(
+    F.modelPathForProfile(`${dir}parakeet-ultra-Q8_0.gguf`, "large_v3_turbo_q8_0"),
+    `${dir}ggml-large-v3-turbo-q8_0.bin`
+  );
+  assert.equal(
+    F.modelPathForProfile(`${dir}ggml-large-v3-turbo-q8_0.bin`, "parakeet_ultra_q8_0"),
+    `${dir}parakeet-ultra-Q8_0.gguf`
+  );
+  assert.equal(
+    F.modelPathForProfile(`${dir}my-model.bin`, "large_v3_turbo_q8_0"),
+    `${dir}my-model.bin`
+  );
+});
+
+test("summarizeSetupStatus uses built-in runtime copy on Windows", () => {
+  const summary = F.summarizeSetupStatus(
+    {
+      platform: "windows",
+      model_exists: true,
+      model_size_bytes: 874188075,
+      runtime_exists: true,
+      desktop_ready: true,
+      desktop_error: null,
+      effective_binding: "F2",
+      recovery_unpersisted: false,
+      ready: true,
+      issue: null,
+    },
+    { model_profile: "large_v3_turbo_q8_0" },
+    null
+  );
+  assert.equal(summary.items[1].status, "ok");
+  assert.equal(summary.items[1].summary, "Built-in");
+  assert.match(summary.items[1].detail, /built into Feder/);
+});

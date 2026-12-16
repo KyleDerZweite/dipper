@@ -76,8 +76,9 @@ impl DesktopAdapter {
         Ok(binding)
     }
 
-    /// Register an existing KDE assignment without choosing a new key.
-    pub async fn restore_hold(&self) -> Result<Option<String>> {
+    /// Register an existing assignment without choosing a new key on Linux;
+    /// on Windows use `preferred`, defaulting to F2.
+    pub async fn restore_hold(&self, preferred: Option<&str>) -> Result<Option<String>> {
         self.observer.ensure_healthy()?;
         let mut slot = self.shortcuts.lock().await;
         if let Some(session) = slot.as_ref() {
@@ -89,9 +90,19 @@ impl DesktopAdapter {
         if let Some(old) = slot.take() {
             old.stop().await?;
         }
-        let session =
+        #[cfg(target_os = "windows")]
+        let session = shortcuts::HoldSession::restore(
+            preferred.unwrap_or("F2"),
+            self.events.clone(),
+            self.observer.state.clone(),
+        )
+        .await?;
+        #[cfg(target_os = "linux")]
+        let session = {
+            let _ = preferred;
             shortcuts::HoldSession::restore(self.events.clone(), self.observer.state.clone())
-                .await?;
+                .await?
+        };
         let binding = session.as_ref().map(|s| s.binding.lock().unwrap().clone());
         *slot = session;
         Ok(binding)

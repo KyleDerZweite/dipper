@@ -18,6 +18,78 @@ use tokio_util::sync::CancellationToken;
 static CLEANUP_DOWNLOADING: AtomicBool = AtomicBool::new(false);
 static CLEANUP_DOWNLOAD_CANCEL: Mutex<Option<CancellationToken>> = Mutex::new(None);
 
+#[cfg(target_os = "windows")]
+const LLAMA_SERVER_BIN: &str = "llama-server.exe";
+#[cfg(not(target_os = "windows"))]
+const LLAMA_SERVER_BIN: &str = "llama-server";
+
+#[cfg(target_os = "windows")]
+const LLAMA_RUNTIME_PARTIAL: &str = ".llama-runtime.zip.part";
+#[cfg(not(target_os = "windows"))]
+const LLAMA_RUNTIME_PARTIAL: &str = ".llama-runtime.tar.gz.part";
+
+/// Whether a `ggml-org/llama.cpp` release asset is the desktop runtime archive.
+#[cfg(target_os = "windows")]
+fn is_llama_runtime_asset(name: &str) -> bool {
+    name.starts_with("llama-")
+        && (name.ends_with("-bin-win-vulkan-x64.zip") || name.ends_with("-bin-win-cpu-x64.zip"))
+}
+#[cfg(not(target_os = "windows"))]
+fn is_llama_runtime_asset(name: &str) -> bool {
+    name.starts_with("llama-") && name.ends_with("-bin-ubuntu-x64.tar.gz")
+}
+
+#[cfg(target_os = "windows")]
+fn llama_runtime_asset_missing_message() -> String {
+    "No Windows x64 llama.cpp runtime archive found on GitHub.".into()
+}
+#[cfg(not(target_os = "windows"))]
+fn llama_runtime_asset_missing_message() -> String {
+    "No Linux x64 llama.cpp runtime archive found on GitHub.".into()
+}
+
+#[cfg(target_os = "windows")]
+async fn extract_runtime_archive(archive: &Path, staging: &Path) -> Result<(), String> {
+    let script = format!(
+        "Expand-Archive -LiteralPath '{}' -DestinationPath '{}' -Force",
+        archive.display(),
+        staging.display()
+    );
+    let status = tokio::process::Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            &script,
+        ])
+        .status()
+        .await
+        .map_err(|e| format!("Failed to run PowerShell Expand-Archive: {e}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err("Failed to extract llama.cpp runtime archive.".into())
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+async fn extract_runtime_archive(archive: &Path, staging: &Path) -> Result<(), String> {
+    let status = tokio::process::Command::new("tar")
+        .arg("-xzf")
+        .arg(archive)
+        .arg("-C")
+        .arg(staging)
+        .status()
+        .await
+        .map_err(|e| format!("Failed to run tar: {e}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err("Failed to extract llama.cpp runtime archive.".into())
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct CleanupModelStatus {
     pub repo: String,
@@ -179,14 +251,17 @@ pub fn llama_runtime_dir(data_dir: &Path) -> std::path::PathBuf {
 }
 
 pub fn llama_server_installed(data_dir: &Path) -> bool {
-    if llama_runtime_dir(data_dir).join("llama-server").is_file()
-        || data_dir.join("runtime/bin/llama-server").is_file()
+    if llama_runtime_dir(data_dir).join(LLAMA_SERVER_BIN).is_file()
+        || data_dir
+            .join("runtime/bin")
+            .join(LLAMA_SERVER_BIN)
+            .is_file()
     {
         return true;
     }
     if let Ok(path_var) = std::env::var("PATH") {
         for dir in std::env::split_paths(&path_var) {
-            if dir.join("llama-server").is_file() {
+            if dir.join(LLAMA_SERVER_BIN).is_file() {
                 return true;
             }
         }
@@ -194,11 +269,13 @@ pub fn llama_server_installed(data_dir: &Path) -> bool {
     false
 }
 
-/// Downloads and extracts the official `ggml-org/llama.cpp` Linux x64 CPU runtime
+/// Downloads and extracts the official `ggml-org/llama.cpp` x64 runtime
 /// (`llama-server` + shared libs) into `data_dir/runtime/llama/` if not already present.
+/// Windows uses the Vulkan (fallback CPU) `.zip` archive extracted via PowerShell
+/// `Expand-Archive`; other platforms use the Linux `.tar.gz` archive via `tar`.
 pub async fn ensure_llama_runtime(data_dir: &Path) -> Result<std::path::PathBuf, String> {
     let target_dir = llama_runtime_dir(data_dir);
-    let target_bin = target_dir.join("llama-server");
+    let target_bin = target_dir.join(LLAMA_SERVER_BIN);
     if target_bin.is_file() {
         return Ok(target_bin);
     }
@@ -232,11 +309,11 @@ pub async fn ensure_llama_runtime(data_dir: &Path) -> Result<std::path::PathBuf,
     let asset = releases
         .into_iter()
         .flat_map(|r| r.assets)
-        .find(|a| a.name.starts_with("llama-") && a.name.ends_with("-bin-ubuntu-x64.tar.gz"))
-        .ok_or_else(|| "No Linux x64 llama.cpp runtime archive found on GitHub.".to_string())?;
+        .find(|a| is_llama_runtime_asset(&a.name))
+        .ok_or_else(llama_runtime_asset_missing_message)?;
 
     std::fs::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
-    let archive_path = target_dir.join(".llama-runtime.tar.gz.part");
+    let archive_path = target_dir.join(LLAMA_RUNTIME_PARTIAL);
     let staging_dir = target_dir.join(".staging");
     let _ = std::fs::remove_dir_all(&staging_dir);
     std::fs::create_dir_all(&staging_dir).map_err(|e| e.to_string())?;
@@ -271,28 +348,21 @@ pub async fn ensure_llama_runtime(data_dir: &Path) -> Result<std::path::PathBuf,
         return Err(err);
     }
 
-    let status = tokio::process::Command::new("tar")
-        .arg("-xzf")
-        .arg(&archive_path)
-        .arg("-C")
-        .arg(&staging_dir)
-        .status()
-        .await
-        .map_err(|e| format!("Failed to run tar: {e}"))?;
+    let extraction = extract_runtime_archive(&archive_path, &staging_dir).await;
     let _ = std::fs::remove_file(&archive_path);
-    if !status.success() {
+    if let Err(err) = extraction {
         let _ = std::fs::remove_dir_all(&staging_dir);
-        return Err("Failed to extract llama.cpp runtime archive.".into());
+        return Err(err);
     }
 
     // Locate extracted directory containing `llama-server` and move its contents into `target_dir`.
     let mut source_dir = None;
-    if staging_dir.join("llama-server").is_file() {
+    if staging_dir.join(LLAMA_SERVER_BIN).is_file() {
         source_dir = Some(staging_dir.clone());
     } else if let Ok(entries) = std::fs::read_dir(&staging_dir) {
         for entry in entries.flatten() {
             let candidate = entry.path();
-            if candidate.join("llama-server").is_file() {
+            if candidate.join(LLAMA_SERVER_BIN).is_file() {
                 source_dir = Some(candidate);
                 break;
             }

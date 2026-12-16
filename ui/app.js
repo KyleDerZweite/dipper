@@ -35,6 +35,7 @@
   let latestSetupStatus = null;
   let setupCheckSeq = 0;
   let setupCheckTimer = null;
+  let currentPlatform = null;
 
   let latestSnapshot = {
     phase: "Starting",
@@ -206,7 +207,10 @@
     const button = $(id);
     const originalLabel = button ? button.textContent : "";
     if (button && id === "save") button.textContent = "Saving…";
-    if (button && id === "configure-hold") button.textContent = "Waiting for KDE…";
+    if (button && id === "configure-hold") {
+      button.textContent =
+        currentPlatform === "windows" ? "Registering shortcut…" : "Waiting for KDE…";
+    }
     let failure = null;
     try {
       await task();
@@ -317,6 +321,56 @@
     updateInputSummary();
   }
 
+  function visibleModelProfiles() {
+    if (currentPlatform !== "windows") return F.MODEL_PROFILES;
+    return F.MODEL_PROFILES.filter((profile) => profile.id !== "parakeet_ultra_q8_0");
+  }
+
+  function applyPlatform(platform) {
+    if (!platform || platform === currentPlatform) return;
+    currentPlatform = platform;
+    if (platform !== "windows") return;
+
+    const kdeShortcuts = $("kde-shortcuts");
+    if (kdeShortcuts) kdeShortcuts.hidden = true;
+    const runtimeField = $("runtime-field");
+    if (runtimeField) runtimeField.hidden = true;
+    const runtimeInput = $("runtime");
+    if (runtimeInput) runtimeInput.removeAttribute("required");
+
+    const subtitle = $("input-hold-subtitle");
+    if (subtitle) subtitle.textContent = "Choose your microphone and global Hold key.";
+    const inputHelp = $("input-help");
+    if (inputHelp) {
+      inputHelp.textContent =
+        "System default resolves your active microphone at the start of each recording.";
+    }
+    const holdHelp = $("hold-help");
+    if (holdHelp) {
+      holdHelp.textContent =
+        "Feder registers the global Hold shortcut. Hold only this key while dictating.";
+    }
+    const modelDownloadHelp = $("model-download-help");
+    if (modelDownloadHelp) {
+      modelDownloadHelp.textContent =
+        "No model is bundled with Feder. Downloads go to the models folder in Feder's local data directory (%LOCALAPPDATA%\\Feder\\data\\models) and are verified by size (and checksum when the source provides one). For custom models, download a file from Hugging Face yourself and enter its path above.";
+    }
+    const autostartHelp = $("autostart-help");
+    if (autostartHelp) {
+      autostartHelp.textContent =
+        "Adds Feder to the Windows Run key (HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run) so it starts on login without opening the main window.";
+    }
+    const updateHelp = $("update-help");
+    if (updateHelp) {
+      updateHelp.textContent = "Automatic update checks are not available on Windows yet.";
+    }
+
+    if (selectedModelProfile === "parakeet_ultra_q8_0") {
+      selectModelProfile("large_v3_turbo_q8_0");
+    }
+    renderModelCards();
+  }
+
   function syncModelCardSelection() {
     for (const card of document.querySelectorAll("[data-model-card]")) {
       const selected = card.dataset.modelCard === selectedModelProfile;
@@ -326,6 +380,7 @@
   }
 
   function selectModelProfile(profileId) {
+    if (currentPlatform === "windows" && profileId === "parakeet_ultra_q8_0") return;
     const modelPath = F.modelPathForProfile($("model").value, profileId);
     if (selectedModelProfile === profileId && modelPath === $("model").value) return;
     selectedModelProfile = profileId;
@@ -358,7 +413,8 @@
   function renderModelCards() {
     const container = $("model-cards");
     const cards = [];
-    for (const profile of F.MODEL_PROFILES) {
+    const profiles = visibleModelProfiles();
+    for (const profile of profiles) {
       const selected = profile.id === selectedModelProfile;
       const button = document.createElement("button");
       button.type = "button";
@@ -392,16 +448,17 @@
       });
       button.addEventListener("keydown", (event) => {
         if (button.disabled) return;
-        const idx = F.MODEL_PROFILES.findIndex((item) => item.id === profile.id);
+        const visibleProfiles = visibleModelProfiles();
+        const idx = visibleProfiles.findIndex((item) => item.id === profile.id);
         let nextIdx = -1;
         if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-          nextIdx = (idx + 1) % F.MODEL_PROFILES.length;
+          nextIdx = (idx + 1) % visibleProfiles.length;
         } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-          nextIdx = (idx - 1 + F.MODEL_PROFILES.length) % F.MODEL_PROFILES.length;
+          nextIdx = (idx - 1 + visibleProfiles.length) % visibleProfiles.length;
         }
         if (nextIdx >= 0) {
           event.preventDefault();
-          const nextProfile = F.MODEL_PROFILES[nextIdx];
+          const nextProfile = visibleProfiles[nextIdx];
           selectModelProfile(nextProfile.id);
           const nextCard = container.querySelector(`[data-model-card="${nextProfile.id}"]`);
           if (nextCard) nextCard.focus();
@@ -414,6 +471,7 @@
 
   function renderSetupStatus(setupStatus) {
     latestSetupStatus = setupStatus;
+    applyPlatform(setupStatus?.platform);
     const summary = F.summarizeSetupStatus(
       setupStatus,
       { model_profile: selectedModelProfile },
@@ -527,6 +585,7 @@
     } catch (error) {
       if (seq !== setupCheckSeq) return;
       const fallback = {
+        platform: currentPlatform,
         model_exists: false,
         model_size_bytes: null,
         runtime_exists: false,
@@ -696,7 +755,7 @@
         );
       }
       addMetric(
-        "PipeWire callbacks",
+        currentPlatform === "windows" ? "Audio callbacks" : "PipeWire callbacks",
         `${F.formatFrames(diag.callbacks)} (${F.formatFrames(diag.empty_buffers)} empty)`
       );
       if (diag.negotiated_rate || diag.negotiated_channels) {
@@ -713,7 +772,11 @@
       }
       addMetric("Discontinuity flags", String(diag.discontinuity_flags ?? 0));
       if (diag.pipewire_error) {
-        addMetric("PipeWire error", diag.pipewire_error, true);
+        addMetric(
+          currentPlatform === "windows" ? "Capture error" : "PipeWire error",
+          diag.pipewire_error,
+          true
+        );
       }
     }
 

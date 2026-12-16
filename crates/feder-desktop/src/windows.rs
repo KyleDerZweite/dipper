@@ -254,6 +254,20 @@ pub(crate) mod clipboard {
         let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
         let bytes = wide.len() * std::mem::size_of::<u16>();
 
+        let hmem: HGLOBAL = unsafe { GlobalAlloc(GMEM_MOVEABLE, bytes) };
+        ensure!(!hmem.is_null(), "GlobalAlloc failed for clipboard text");
+        let ptr = unsafe { GlobalLock(hmem) } as *mut u16;
+        if ptr.is_null() {
+            unsafe {
+                GlobalFree(hmem);
+            }
+            anyhow::bail!("GlobalLock failed for clipboard text");
+        }
+        unsafe {
+            ptr::copy_nonoverlapping(wide.as_ptr(), ptr, wide.len());
+            GlobalUnlock(hmem);
+        }
+
         let mut opened = false;
         for _ in 0..10 {
             if unsafe { OpenClipboard(ptr::null_mut()) } != 0 {
@@ -262,38 +276,30 @@ pub(crate) mod clipboard {
             }
             thread::sleep(Duration::from_millis(10));
         }
-        ensure!(opened, "Cannot open Windows clipboard");
+        if !opened {
+            unsafe {
+                GlobalFree(hmem);
+            }
+            anyhow::bail!("Cannot open Windows clipboard");
+        }
 
         let result = (|| {
             ensure!(
                 unsafe { EmptyClipboard() } != 0,
                 "Cannot empty Windows clipboard"
             );
-            let hmem: HGLOBAL = unsafe { GlobalAlloc(GMEM_MOVEABLE, bytes) };
-            ensure!(!hmem.is_null(), "GlobalAlloc failed for clipboard text");
-            let ptr = unsafe { GlobalLock(hmem) } as *mut u16;
-            if ptr.is_null() {
-                unsafe {
-                    GlobalFree(hmem);
-                }
-                anyhow::bail!("GlobalLock failed for clipboard text");
-            }
-            unsafe {
-                ptr::copy_nonoverlapping(wide.as_ptr(), ptr, wide.len());
-                GlobalUnlock(hmem);
-            }
             let set = unsafe { SetClipboardData(CF_UNICODETEXT as u32, hmem) };
-            if set.is_null() {
-                unsafe {
-                    GlobalFree(hmem);
-                }
-                anyhow::bail!("SetClipboardData failed");
-            }
+            ensure!(!set.is_null(), "SetClipboardData failed");
             Ok(())
         })();
 
         unsafe {
             CloseClipboard();
+        }
+        if result.is_err() {
+            unsafe {
+                GlobalFree(hmem);
+            }
         }
         result.context("Windows clipboard publication failed")
     }
@@ -521,10 +527,11 @@ pub(crate) mod shortcuts {
         }
 
         pub async fn restore(
+            preferred: &str,
             events: broadcast::Sender<DesktopEvent>,
             state: Arc<Mutex<observer::State>>,
         ) -> Result<Option<Self>> {
-            Self::start("Ctrl+Space", events, state).await.map(Some)
+            Self::start(preferred, events, state).await.map(Some)
         }
 
         pub async fn stop(mut self) -> Result<()> {

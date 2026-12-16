@@ -47,7 +47,8 @@ jobs:
             -DGGML_NATIVE=OFF `
             -DGGML_OPENMP=OFF `
             -DWHISPER_BUILD_EXAMPLES=OFF `
-            -DWHISPER_BUILD_TESTS=OFF
+            -DWHISPER_BUILD_TESTS=OFF `
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
           cmake --build build --config Release --parallel
           Pop-Location
           "FEDER_WHISPER_DIR=$whisperDir" | Out-File -FilePath $env:GITHUB_ENV -Append
@@ -55,6 +56,7 @@ jobs:
       - name: Build single-binary feder.exe
         shell: pwsh
         run: |
+          $env:RUSTFLAGS = "-C target-feature=+crt-static"
           cargo build --release -p feder --locked
 
       - name: Assemble standalone feder.exe and portable zip

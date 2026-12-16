@@ -564,7 +564,15 @@ impl CleanupRuntime {
             );
             return Ok(bin.to_path_buf());
         }
-        for rel in ["runtime/llama/llama-server", "runtime/bin/llama-server"] {
+        let bin_name = if cfg!(windows) {
+            "llama-server.exe"
+        } else {
+            "llama-server"
+        };
+        for rel in [
+            format!("runtime/llama/{bin_name}"),
+            format!("runtime/bin/{bin_name}"),
+        ] {
             let local_bin = self.data_dir.join(rel);
             if local_bin.is_file() {
                 return Ok(local_bin);
@@ -572,7 +580,7 @@ impl CleanupRuntime {
         }
         if let Ok(path_var) = std::env::var("PATH") {
             for dir in std::env::split_paths(&path_var) {
-                let candidate = dir.join("llama-server");
+                let candidate = dir.join(bin_name);
                 if candidate.is_file() {
                     return Ok(candidate);
                 }

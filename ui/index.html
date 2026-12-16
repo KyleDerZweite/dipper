@@ -223,7 +223,7 @@
                 <div class="settings-section-head">
                   <div>
                     <h2 class="section-heading">Input &amp; Hold shortcut</h2>
-                    <p class="section-subtitle">Choose your PipeWire audio source and global Wayland Hold key.</p>
+                    <p class="section-subtitle" id="input-hold-subtitle">Choose your PipeWire audio source and global Wayland Hold key.</p>
                   </div>
                 </div>
                 <div class="field">
@@ -265,9 +265,9 @@
                     <span id="model-download-status" class="field-help" role="status"></span>
                   </div>
                   <progress id="model-download-progress" class="model-download-progress" max="1000" value="0" hidden></progress>
-                  <p class="field-help">No model is bundled with Feder. Downloads go to <span class="mono-inline">~/.local/share/feder/models</span> and are verified by size (and checksum when the source provides one). For custom models, download a file from Hugging Face yourself and enter its path above.</p>
+                  <p class="field-help" id="model-download-help">No model is bundled with Feder. Downloads go to <span class="mono-inline">~/.local/share/feder/app/models</span> and are verified by size (and checksum when the source provides one). For custom models, download a file from Hugging Face yourself and enter its path above.</p>
                 </div>
-                <div class="field field-last">
+                <div class="field field-last" id="runtime-field">
                   <label for="runtime">Runtime library directory</label>
                   <input id="runtime" class="path-input" required pattern="(/.*|[A-Za-z]:[\\/].*|\\\\.*)" spellcheck="false" placeholder="/path/to/whisper.cpp/build/bin" aria-describedby="runtime-help">
                   <p id="runtime-help" class="field-help">Directory containing <span class="mono-inline">libwhisper.so</span> and Vulkan/GGML runtime libraries.</p>
@@ -370,7 +370,7 @@
                     <input id="autostart-toggle" type="checkbox">
                     <span>Start Feder in the background on login</span>
                   </label>
-                  <p class="field-help">Writes an XDG autostart entry under <span class="mono-inline">~/.config/autostart</span> without opening the main window.</p>
+                  <p class="field-help" id="autostart-help">Writes an XDG autostart entry under <span class="mono-inline">~/.config/autostart</span> without opening the main window.</p>
                 </div>
                 <div class="field field-last">
                   <div class="model-download-row">
@@ -378,7 +378,7 @@
                     <button id="restart-to-update" type="button" class="primary-button" hidden>Restart to update</button>
                     <span id="update-status" class="field-help" role="status"></span>
                   </div>
-                  <p class="field-help">Checks GitHub <span class="mono-inline">releases/latest</span> automatically on startup and verifies signed releases with <span class="mono-inline">minisign</span> before staging.</p>
+                  <p class="field-help" id="update-help">Checks GitHub <span class="mono-inline">releases/latest</span> automatically on startup and verifies signed releases with <span class="mono-inline">minisign</span> before staging.</p>
                 </div>
               </section>
 

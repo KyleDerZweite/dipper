@@ -105,6 +105,7 @@ impl AudioWriter {
     }
     pub(crate) fn finalize(mut self) -> Result<AudioArtifact> {
         self.checkpoint()?;
+        #[cfg(unix)]
         File::open(self.path.parent().context("audio has no parent")?)?.sync_all()?;
         Ok(AudioArtifact {
             path: self.path,

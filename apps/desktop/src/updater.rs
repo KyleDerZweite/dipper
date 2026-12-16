@@ -51,6 +51,12 @@ pub struct PendingUpdateMetadata {
     pub sha256: String,
 }
 
+#[cfg(windows)]
+const AUTOSTART_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+#[cfg(windows)]
+const AUTOSTART_VALUE: &str = "Feder";
+
+#[cfg(not(windows))]
 pub fn autostart_path() -> PathBuf {
     let config_home = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
@@ -62,6 +68,18 @@ pub fn autostart_path() -> PathBuf {
         .join("io.github.KyleDerZweite.feder.desktop")
 }
 
+#[cfg(windows)]
+pub fn autostart_path() -> PathBuf {
+    // No autostart file on Windows; the Run key is managed via reg.exe.
+    // Kept for a uniform call site in main.rs, which passes it through unused.
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("Feder")
+        .join("autostart")
+}
+
+#[cfg(not(windows))]
 pub fn preferred_exec_path() -> PathBuf {
     if let Some(home) = std::env::var_os("HOME") {
         let installed = PathBuf::from(home).join(".local/bin/feder");
@@ -72,10 +90,64 @@ pub fn preferred_exec_path() -> PathBuf {
     std::env::current_exe().unwrap_or_else(|_| PathBuf::from("feder"))
 }
 
+#[cfg(windows)]
+pub fn preferred_exec_path() -> PathBuf {
+    std::env::current_exe().unwrap_or_else(|_| PathBuf::from("feder.exe"))
+}
+
+#[cfg(not(windows))]
 pub fn is_autostart_enabled(path: &Path) -> bool {
     path.is_file()
 }
 
+#[cfg(windows)]
+pub fn is_autostart_enabled(_path: &Path) -> bool {
+    Command::new("reg.exe")
+        .args(["query", AUTOSTART_KEY, "/v", AUTOSTART_VALUE])
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
+#[cfg(windows)]
+pub fn set_autostart_enabled(_path: &Path, enabled: bool, exec_path: &Path) -> Result<()> {
+    if !enabled {
+        let output = Command::new("reg.exe")
+            .args(["delete", AUTOSTART_KEY, "/v", AUTOSTART_VALUE, "/f"])
+            .output()
+            .context("failed to run reg.exe to remove autostart entry")?;
+        if output.status.success() || !is_autostart_enabled(_path) {
+            return Ok(());
+        }
+        bail!(
+            "failed to remove autostart entry: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        );
+    }
+    let quoted = format!("\"{}\"", exec_path.display());
+    let output = Command::new("reg.exe")
+        .args([
+            "add",
+            AUTOSTART_KEY,
+            "/v",
+            AUTOSTART_VALUE,
+            "/t",
+            "REG_SZ",
+            "/d",
+            &quoted,
+            "/f",
+        ])
+        .output()
+        .context("failed to run reg.exe to add autostart entry")?;
+    if !output.status.success() {
+        bail!(
+            "failed to add autostart entry: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        );
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
 pub fn set_autostart_enabled(path: &Path, enabled: bool, exec_path: &Path) -> Result<()> {
     if !enabled {
         if path.exists() || path.is_symlink() {
@@ -111,11 +183,21 @@ pub fn set_autostart_enabled(path: &Path, enabled: bool, exec_path: &Path) -> Re
     Ok(())
 }
 
+#[cfg(not(windows))]
 pub fn pending_update_dir() -> PathBuf {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
     home.join(".local/opt/feder/pending-update")
+}
+
+#[cfg(windows)]
+pub fn pending_update_dir() -> PathBuf {
+    std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("Feder")
+        .join("pending-update")
 }
 
 pub fn read_pending_update(dir: &Path) -> Option<PendingUpdateMetadata> {
@@ -363,6 +445,7 @@ mod tests {
         assert!(!is_newer_version("0.1.0", "0.1.0-alpha.1"));
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn autostart_toggle_writes_and_removes_desktop_entry() {
         let dir = std::env::temp_dir().join(format!("feder-autostart-test-{}", Uuid::new_v4()));
