@@ -1235,8 +1235,8 @@ fn restart_to_update(app: tauri::AppHandle) -> Result<(), String> {
             .spawn()
             .map_err(|e| format!("Failed to schedule restart: {e}"))?;
         request_quit(&app);
+        Ok(())
     }
-    Ok(())
 }
 
 fn request_quit(app: &tauri::AppHandle) {
